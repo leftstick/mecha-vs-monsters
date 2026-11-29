@@ -564,9 +564,11 @@
 <div class="ov hidden" id="ovLevel">
   <div class="title" style="font-size:clamp(24px,7vw,48px)">选择关卡</div>
   <div class="diff-select" id="diffSelect">
-    <button class="opt-btn" data-diff="0">普通</button>
-    <button class="opt-btn" data-diff="1">困难</button>
-    <button class="opt-btn" data-diff="2">噩梦</button>
+    <!-- P1-A：亲子档固定第一位；不出现「简单/儿童」等能力评价标签 -->
+    <button class="opt-btn" data-diff="family">👨‍👧 亲子</button>
+    <button class="opt-btn" data-diff="normal">普通</button>
+    <button class="opt-btn" data-diff="hard">困难</button>
+    <button class="opt-btn" data-diff="nightmare">噩梦</button>
   </div>
   <div class="diff-desc" id="diffDesc"></div>
   <div class="grid" id="lvGrid"></div>
@@ -714,7 +716,8 @@ const CFG = {
   baseMonsterSpeed: 80,
   maxParticles: 400, // 粒子上限，防止卡顿
   // 玩家受击判定（远小于机体视觉尺寸，弹幕游戏标准做法）
-  playerHitbox: { bullet: 10, monster: 14, boss: 16 },
+  // 精确受击点见 PLAYER_HIT_R / SHIP_TYPES[].hitRadius；这里仅保留机体接触框
+  playerHitbox: { monster: 14, boss: 16 },
   mobile: {
     autoFullscreen: true,   // 移动端首次开局自动尝试全屏
     pauseOnBlur: true,      // 切后台/失焦自动暂停
@@ -751,19 +754,47 @@ const LEVEL_BALANCE = [
 // 难度只做温和的数值放大，主要压力仍来自关卡机制与读招。
 // 得分倍率用于补偿高难度的时间成本。
 const DIFFICULTIES = [
-  { id: 0, name: '普通', short: 'NORMAL', color: '#00e5ff',
+  // P1-A：亲子档固定排第一，措辞强调「一起冒险」而不是能力评价。
+  // 注意：只降低读招压力，Boss 血量/关卡长度/剧本完全不变。
+  { id: 'family', name: '亲子', short: 'FAMILY', color: '#ff9ecb', icon: '👨‍👧',
+    desc: '和妈妈爸爸一起冒险！子弹会变慢，护盾更厚。',
+    enemySpeed: 0.90, enemyFire: 1.00, bulletSpeed: 0.75,
+    bossHp: 1.00, bossRate: 1.00, maxBullets: 1.00, scoreMult: 1.00, alloyMult: 1.00,
+    enemyHpScale: 1.00, shieldBonus: 2, iFrameDuration: 1.5, bulletCap: 90,
+    waveGrace: 10, rescueTimeout: 30, rescueFallMult: 0.60, visualScaleMod: 0.70 },
+  { id: 'normal', name: '普通', short: 'NORMAL', color: '#00e5ff',
     desc: '标准难度，适合首次通关', enemySpeed: 1.00, enemyFire: 1.00,
-    bulletSpeed: 1.00, bossHp: 1.00, bossRate: 1.00, maxBullets: 1.00, scoreMult: 1.00, alloyMult: 1.00 },
-  { id: 1, name: '困难', short: 'HARD', color: '#ffb347',
+    bulletSpeed: 1.00, bossHp: 1.00, bossRate: 1.00, maxBullets: 1.00, scoreMult: 1.00, alloyMult: 1.00,
+    enemyHpScale: 1.00, shieldBonus: 0, iFrameDuration: 1.2, bulletCap: 0,
+    waveGrace: 0, rescueTimeout: 0, rescueFallMult: 1.00, visualScaleMod: 1.00 },
+  { id: 'hard', name: '困难', short: 'HARD', color: '#ffb347',
     desc: '敌人更凶，Boss 出招更快、更耐打', enemySpeed: 1.07, enemyFire: 1.18,
-    bulletSpeed: 1.10, bossHp: 1.32, bossRate: 1.16, maxBullets: 1.10, scoreMult: 1.25, alloyMult: 1.25 },
-  { id: 2, name: '噩梦', short: 'NIGHTMARE', color: '#ff5566',
+    bulletSpeed: 1.10, bossHp: 1.32, bossRate: 1.16, maxBullets: 1.10, scoreMult: 1.25, alloyMult: 1.25,
+    enemyHpScale: 1.18, shieldBonus: 0, iFrameDuration: 1.2, bulletCap: 0,
+    waveGrace: 0, rescueTimeout: 0, rescueFallMult: 1.00, visualScaleMod: 1.00 },
+  { id: 'nightmare', name: '噩梦', short: 'NIGHTMARE', color: '#ff5566',
     desc: '弹幕与节奏全面高压，容错极低', enemySpeed: 1.13, enemyFire: 1.32,
-    bulletSpeed: 1.22, bossHp: 1.62, bossRate: 1.32, maxBullets: 1.24, scoreMult: 1.70, alloyMult: 1.60 },
+    bulletSpeed: 1.22, bossHp: 1.62, bossRate: 1.32, maxBullets: 1.24, scoreMult: 1.70, alloyMult: 1.60,
+    enemyHpScale: 1.40, shieldBonus: 0, iFrameDuration: 1.2, bulletCap: 0,
+    waveGrace: 0, rescueTimeout: 0, rescueFallMult: 1.00, visualScaleMod: 1.00 },
 ];
+// 存档只保存稳定 id（'family'/'normal'/'hard'/'nightmare'），避免插档导致索引漂移。
+// 兼容旧数字：0 普通 / 1 困难 / 2 噩梦（迁移在 loadSave 里完成）。
+function diffIndex(d) {
+  const normalIdx = () => {
+    const i = DIFFICULTIES.findIndex(x => x.id === 'normal');
+    return i >= 0 ? i : 0;
+  };
+  if (typeof d === 'string') {
+    const i = DIFFICULTIES.findIndex(x => x.id === d);
+    return i >= 0 ? i : normalIdx();
+  }
+  const n = Number(d);
+  if (!Number.isFinite(n)) return normalIdx();
+  return clamp(n | 0, 0, DIFFICULTIES.length - 1);
+}
 function getDifficulty(d) {
-  const i = clamp(d === undefined ? (game.difficulty | 0) : (d | 0), 0, DIFFICULTIES.length - 1);
-  return DIFFICULTIES[i];
+  return DIFFICULTIES[diffIndex(d === undefined ? game.difficulty : d)];
 }
 let _balanceCache = { key: '', val: null };
 function getBalance() {
@@ -772,13 +803,15 @@ function getBalance() {
   const key = i + ':' + diff.id;
   if (_balanceCache.key === key) return _balanceCache.val;
   const b = LEVEL_BALANCE[i];
+  const cap = Math.min(180, Math.round(b.maxBullets * diff.maxBullets));
   const val = {
     enemySpeed: b.enemySpeed * diff.enemySpeed,
     enemyFire: b.enemyFire * diff.enemyFire,
     enemyBulletSpeed: Math.min(300, b.enemyBulletSpeed * diff.bulletSpeed),
     trickle: b.trickle,
     bossRate: b.bossRate * diff.bossRate,
-    maxBullets: Math.min(180, Math.round(b.maxBullets * diff.maxBullets)),
+    // 亲子档用绝对上限 90 压低同屏信息量；原有三档 bulletCap=0，完全走原公式
+    maxBullets: diff.bulletCap ? Math.min(diff.bulletCap, cap) : cap,
   };
   _balanceCache = { key, val };
   return val;
@@ -816,8 +849,9 @@ function calcBossHp(type) {
   return Math.round(Math.max(cfg.hp, dynamicHp) * diff.bossHp);
 }
 // 小怪血量倍率：困难/噩梦的杂兵更耐打，避免只有 Boss 变强、清杂依旧无压力
+// 亲子档 enemyHpScale=1.00，与普通一致——降压力不降血量
 function diffEnemyHpScale() {
-  return [1.00, 1.18, 1.40][clamp(game.difficulty | 0, 0, 2)] || 1;
+  return getDifficulty().enemyHpScale || 1;
 }
 
 /* ==================== 战斗手感参数 ==================== */
@@ -1206,7 +1240,8 @@ const MUTATOR_CFG = {
   firstLevel: 3,            // 索引 0–2（第 1–3 关）固定不出词缀，保新手期
   maxPerLevel: 2,           // 每关每局最多 2 个词缀，分别挂在不同波次
   // 普通难度下「双词缀」的出现率上限收紧到 25%，保证默认难度不被随机性推高
-  doubleChance: [0.22, 0.45, 0.65],
+  // 索引与 DIFFICULTIES 对齐：亲子 / 普通 / 困难 / 噩梦
+  doubleChance: [0.15, 0.22, 0.45, 0.65],
   singleChance: 0.55,       // 未命中双词缀时，仍有 55% 概率出单个；其余为「无词缀」局
   storeKey: 'mecha_vs_monsters_mutators_v1',
 };
@@ -1244,7 +1279,7 @@ function pickMutatorPlan(levelIndex, runCount, difficulty) {
   const seed = hashSeed(levelIndex + 1, (runCount | 0) + 1);
   const rng = mulberry32(seed);
   const roll = rng();
-  const dbl = MUTATOR_CFG.doubleChance[clamp(difficulty | 0, 0, 2)] || MUTATOR_CFG.doubleChance[0];
+  const dbl = MUTATOR_CFG.doubleChance[clamp(difficulty | 0, 0, MUTATOR_CFG.doubleChance.length - 1)] || MUTATOR_CFG.doubleChance[1];
   let count = 0;
   if (roll < dbl) count = 2;
   else if (roll < dbl + MUTATOR_CFG.singleChance) count = 1;
@@ -1420,6 +1455,18 @@ const BOSS_PART_LAYOUTS = {
   ],
 };
 
+/* ==================== 玩家精确受击点（P1-A） ==================== */
+// 固定像素半径，与视觉缩放完全解耦：
+// - 改 SHIP_TYPES[].visual.scale / 亲子档 visualScaleMod 都不会影响它
+// - 实际与敌弹的碰撞阈值 = 本半径 + 该子弹自身半径（保证弹体贴到光点才算命中）
+// - 每台战机可在 SHIP_TYPES[].hitRadius 覆盖；缺失时回退 PLAYER_HIT_R
+const PLAYER_HIT_R = 3.5;
+function playerHitRadius() {
+  const ship = getShip(player.ship || 'balanced');
+  const r = ship && Number(ship.hitRadius);
+  return (Number.isFinite(r) && r > 0) ? r : PLAYER_HIT_R;
+}
+
 /* ==================== 工具 ==================== */
 const rand = (a,b) => a + Math.random()*(b-a);
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
@@ -1483,6 +1530,7 @@ const SHIP_TYPES = [
     hp: 6, speed: 1.00, cdMult: 1.00, dashMult: 1.00,
     pickupDmg: 1.00, pickupRate: 1.00,
     invulnBonus: 0, shieldBonus: 0, extraWingman: true, pickupBonus: 2,
+    hitRadius: 3.5,   // P1-A：标准机精确受击点（轻型 3.0 / 重型 4.5）
     aura: 'reticle', muzzleScale: 1.00,
     weaponMods: {
       laser:   { cd: 1.00, dmg: 1.00, count: 1, width: 1.00 },
@@ -1506,6 +1554,7 @@ const SHIP_TYPES = [
     hp: 9, speed: 0.86, cdMult: 1.12, dashMult: 1.15,
     pickupDmg: 1.16, pickupRate: 1.00,
     invulnBonus: 0.25, shieldBonus: 0.5, extraWingman: false, pickupBonus: 0,
+    hitRadius: 4.5,   // P1-A：重装机判定略大，保留「厚重但难躲」的体感
     aura: 'hex', muzzleScale: 1.35,
     weaponMods: {
       laser:   { cd: 1.25, dmg: 1.18, count: 1, width: 1.70 },
@@ -1529,6 +1578,7 @@ const SHIP_TYPES = [
     hp: 4, speed: 1.16, cdMult: 0.84, dashMult: 0.65,
     pickupDmg: 0.92, pickupRate: 1.12,
     invulnBonus: 0, shieldBonus: 0, extraWingman: false, pickupBonus: 0,
+    hitRadius: 3.0,   // P1-A：高速机判定最小，奖励精细走位
     aura: 'streak', muzzleScale: 0.72,
     weaponMods: {
       laser:   { cd: 0.55, dmg: 0.72, count: 2, width: 0.68, offset: 7 },
@@ -1634,7 +1684,15 @@ function loadSave() {
             if (Number.isFinite(n)) stars[k] = Math.max(0, Math.min(4, Math.floor(n)));
           }
         }
-        const difficulty = Math.max(0, Math.min(DIFFICULTIES.length - 1, Math.floor(Number(data.difficulty)) || 0));
+        // P1-A：难度改存稳定 id 字符串，避免插入亲子档后索引漂移。
+        // 旧存档是数字 0/1/2，分别迁移为 normal/hard/nightmare。
+        let difficulty = 'normal';
+        if (typeof data.difficulty === 'string') {
+          if (DIFFICULTIES.some(d => d.id === data.difficulty)) difficulty = data.difficulty;
+        } else if (data.difficulty !== undefined && data.difficulty !== null) {
+          const oldIdx = Math.floor(Number(data.difficulty));
+          difficulty = ['normal', 'hard', 'nightmare'][clamp(Number.isFinite(oldIdx) ? oldIdx : 0, 0, 2)] || 'normal';
+        }
         // 合金 / 永久改装 / 模块选择（旧存档缺失时按 0 处理）
         const alloy = Math.max(0, Math.floor(Number(data.alloy)) || 0);
         const upgrades = {};
@@ -1644,8 +1702,9 @@ function loadSave() {
           }
         }
         // v1 -> v2：炸弹线从 10 档扩到 20 档但每档收益减半，旧等级翻倍以保留原有容量
+        // v2 -> v3：难度从数字索引改为稳定 id 字符串（插入亲子档后不再漂移）
         const saveVer = Math.max(1, Math.floor(Number(data.v)) || 1);
-        const migrated = saveVer < 2;
+        const migrated = saveVer < 3 || typeof data.difficulty !== 'string';
         if (migrated && upgrades.bomb) upgrades.bomb = clamp(upgrades.bomb * 2, 0, 20);
         const module = clamp(Math.floor(Number(data.module)) || 0, 0, MODULES.length - 1);
         const ship = SHIP_TYPES.some(s => s.key === data.ship) ? data.ship : 'balanced';
@@ -1662,13 +1721,13 @@ function loadSave() {
             }
           }
         }
-        const out = { v: 2, unlocked, bestScores, medals, stars, difficulty, alloy, upgrades, module, ship, runCount, levelRuns };
+        const out = { v: 3, unlocked, bestScores, medals, stars, difficulty, alloy, upgrades, module, ship, runCount, levelRuns };
         if (migrated) saveSave(out);
         return out;
       }
     }
   } catch(e) {}
-  return { v: 2, unlocked: 1, bestScores: {}, medals: {}, stars: {}, difficulty: 0, alloy: 0, upgrades: {}, module: 0, ship: 'balanced', runCount: 0, levelRuns: {} }; // 默认解锁第 1 关
+  return { v: 3, unlocked: 1, bestScores: {}, medals: {}, stars: {}, difficulty: 'normal', alloy: 0, upgrades: {}, module: 0, ship: 'balanced', runCount: 0, levelRuns: {} }; // 默认解锁第 1 关
 }
 function saveSave(data) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch(e) {}
@@ -1679,6 +1738,10 @@ if (save.alloy == null) save.alloy = 0;
 if (save.module == null) save.module = 0;
 if (save.runCount == null) save.runCount = 0;
 if (!save.levelRuns || typeof save.levelRuns !== 'object' || Array.isArray(save.levelRuns)) save.levelRuns = {};
+if (typeof save.difficulty !== 'string' || !DIFFICULTIES.some(d => d.id === save.difficulty)) {
+  save.difficulty = 'normal';
+  saveSave(save);
+}
 if (!SHIP_TYPES.some(s => s.key === save.ship)) save.ship = 'balanced';
 // 合金：击毁精英 / Boss、结算星级发放；不做局内刷取。
 // 高难度按 alloyMult 结算，但基础产出刻意压到「一次全通点不满一条线」。
@@ -1706,10 +1769,14 @@ function recordBest(idx, score, diff) {
 }
 
 /* ==================== 难度进度键 ==================== */
-// 普通难度沿用旧存档的纯关卡键，困难/噩梦用「关卡_难度」，保证旧存档可直接读取。
+// 普通沿用旧存档纯关卡键；困难/噩梦沿用旧数字后缀（_1/_2），亲子档用 _family。
+// 这样即使难度数组插入新档导致内部索引漂移，历史最佳/星级也不会错位。
 function progressKey(idx, diff) {
-  const d = clamp(diff === undefined ? (game.difficulty | 0) : (diff | 0), 0, DIFFICULTIES.length - 1);
-  return d === 0 ? String(idx) : idx + '_' + d;
+  const d = getDifficulty(diff);
+  if (d.id === 'normal') return String(idx);
+  if (d.id === 'hard') return idx + '_1';
+  if (d.id === 'nightmare') return idx + '_2';
+  return idx + '_' + d.id;
 }
 function getBestScore(idx, diff) {
   return ((save.bestScores && save.bestScores[progressKey(idx, diff)]) | 0);
@@ -1804,9 +1871,10 @@ function saveRunSnapshot() {
   if (game.state !== 'playing') return;
   try {
     const snap = {
-      v: 1,
+      v: 2,
       level: game.level,
       difficulty: game.difficulty,
+      difficultyId: getDifficulty().id,   // P1-A：续玩优先按稳定 id 恢复
       score: game.score,
       kills: game.kills,
       shots: game.shots,
@@ -1824,7 +1892,10 @@ function saveRunSnapshot() {
         rescue: w.rescue ? 1 : 0, life: w.life || 0, maxLife: w.maxLife || 0,
       })),
       pity: game.powerupPity,
-      rescues: game.rescues.map(r => ({ x: r.x, y: r.y, vy: r.vy, t: r.t, hold: r.hold })),
+      rescues: game.rescues.map(r => ({
+        x: r.x, y: r.y, vy: r.vy, t: r.t, hold: r.hold,
+        life: r.life != null ? r.life : null, maxLife: r.maxLife != null ? r.maxLife : null,
+      })),
       rescueTotal: game.rescueTotal,
       rescued: game.rescued,
       rescueLost: game.rescueLost,
@@ -1859,7 +1930,7 @@ document.addEventListener('visibilitychange', () => {
 let game = {
   state: 'title', // title/level/playing/pause/over
   level: 0,
-  difficulty: 0, // 0 普通 / 1 困难 / 2 噩梦
+  difficulty: diffIndex('normal'), // 内部仍用数组索引，0 亲子 / 1 普通 / 2 困难 / 3 噩梦
   score: 0,
   kills: 0,
   shots: 0,
@@ -3925,6 +3996,7 @@ function drawPlayerGhosts(x, y, tilt) {
     ctx.save();
     ctx.translate(g.x, g.y);
     ctx.rotate(g.tilt * GAME_CONFIG.playerTilt.maxAngle);
+    ctx.scale(getDifficulty().visualScaleMod || 1, getDifficulty().visualScaleMod || 1);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a;
     ctx.fillStyle = `rgba(${tc[0]},${tc[1]},${tc[2]},0.5)`;
@@ -4727,10 +4799,12 @@ function drawPlayer() {
   const dep = clamp((player.deployT || 0) / 1.5, 0, 1);
   const de = 1 - Math.pow(1 - dep, 3);
   const rising = de < 0.999;
+  // P1-A：亲子档只缩小绘制，不影响 hitRadius；普通/困难/噩梦的 visualScaleMod=1
+  const vs = getDifficulty().visualScaleMod || 1;
   ctx.save();
   ctx.translate(x, y + (1 - de) * 190);
   ctx.rotate(tilt);
-  ctx.scale(1.08 * SV.scale * (0.26 + 0.74 * de), 1.08 * SV.scale * (0.76 + 0.24 * de));
+  ctx.scale(1.08 * SV.scale * vs * (0.26 + 0.74 * de), 1.08 * SV.scale * vs * (0.76 + 0.24 * de));
 
   // ---- 磁极立场（相位关卡）：机体外圈极色光环，切换瞬间爆发 ----
   if (levelPhaseMode()) {
@@ -10778,14 +10852,16 @@ function checkCollisions() {
     }
   }
 
-  // 敌方子弹 vs 玩家：判定半径 10px（远小于机体视觉尺寸）
+  // 敌方子弹 vs 玩家：精确受击点 = 战机 hitRadius（默认 PLAYER_HIT_R），
+  // 与视觉缩放完全解耦；阈值再叠加子弹自身半径，保证「弹体碰到光点」才判定。
   const phb = CFG.playerHitbox;
+  const pr = playerHitRadius();
   if (player.invuln <= 0) {
     for (let i = game.enemyBullets.length - 1; i >= 0; i--) {
       const b = game.enemyBullets[i];
       // 同极性穿透：不造成伤害、不消耗子弹、不回复护盾
       if (b.pol !== undefined && b.pol === player.polarity) continue;
-      if (dist(b, player) < phb.bullet) {
+      if (dist(b, player) < pr + Math.max(2, b.radius || 4)) {
         playerHit();
         game.enemyBullets.splice(i, 1);
         break;
@@ -10876,11 +10952,16 @@ function grantRescueBonus() {
   vibrateGamepad(0.2, 60);
 }
 function spawnRescue() {
+  const diff = getDifficulty();
+  const timeout = diff.rescueTimeout || 0;
   game.rescues.push({
     x: rand(W * 0.18, W * 0.82),
     y: -42,
-    vy: RESCUE_CFG.fallSpeed + game.level * 1.6,
+    // 亲子档下落更慢，让救援目标有 30 秒存活窗口；其余难度倍率 1，行为不变
+    vy: (RESCUE_CFG.fallSpeed + game.level * 1.6) * (diff.rescueFallMult || 1),
     t: 0, hold: 0, lost: 0,
+    life: timeout > 0 ? timeout : null,
+    maxLife: timeout > 0 ? timeout : null,
   });
   game.rescueSpawned++;
   addFloatText(W / 2, H * 0.7, '发现幸存者 · 靠近救援', false);
@@ -10890,7 +10971,8 @@ function failRescue(r, reason) {
   game.rescueLost++;
   addExplosion(r.x, r.y, '#ff5566', 14, 0.9);
   addShockwave(r.x, r.y, '#ff5566', 50, 0.35, 2);
-  addFloatText(r.x, r.y, reason === 'escaped' ? '救援目标失踪' : '救援失败', false);
+  addFloatText(r.x, r.y, reason === 'escaped' ? '救援目标失踪'
+    : (reason === 'timeout' ? '救援目标离开了' : '救援失败'), false);
   game.shake = Math.max(game.shake, 0.18);
   sfx('explode');
 }
@@ -10910,6 +10992,15 @@ function updateRescues(dt) {
   for (let i = game.rescues.length - 1; i >= 0; i--) {
     const r = game.rescues[i];
     r.t += dt;
+    // P1-A：亲子档救援目标 30 秒倒计时；其余难度 life=null，完全沿用原「飘出屏幕」逻辑
+    if (r.life != null) {
+      r.life -= dt;
+      if (r.life <= 0) {
+        failRescue(r, 'timeout');
+        game.rescues.splice(i, 1);
+        continue;
+      }
+    }
     r.y += r.vy * dt;
     // 靠近悬停读条；离开后进度快速衰减，鼓励玩家承担走位风险
     if (dist(r, player) < RESCUE_CFG.hoverRadius) {
@@ -11008,6 +11099,12 @@ function drawRescues() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText('SOS', 0, -34);
+    // P1-A：亲子档救援倒计时（仅当该难度配置了 rescueTimeout）
+    if (r.life != null) {
+      ctx.fillStyle = r.life <= 8 ? '#ffcc44' : '#8dffbc';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(Math.ceil(r.life) + 's', 0, -46);
+    }
     ctx.restore();
   }
 }
@@ -11855,12 +11952,42 @@ function hitWingman(w, dmg, sx, sy) {
   }
   return true;
 }
+// P1-A：玩家精确受击点光点。始终在最上层、不随 visual.scale / visualScaleMod 缩放，
+// 无敌期间 8Hz 闪烁（alpha 0.3 ↔ 1.0），让「为什么被打中」有清晰的因果。
+function drawPlayerHitCore() {
+  if (game.state !== 'playing' && game.state !== 'pause' && game.state !== 'bossIntro') return;
+  const r = playerHitRadius() * 1.2;
+  const t = performance.now() / 1000;
+  let alpha = 1;
+  if (player.invuln > 0) alpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 8));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  // 青色外发光
+  const g = ctx.createRadialGradient(player.x, player.y, 0, player.x, player.y, r * 3.4);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.32, 'rgba(0,255,255,0.75)');
+  g.addColorStop(0.7, 'rgba(0,255,255,0.22)');
+  g.addColorStop(1, 'rgba(0,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(player.x, player.y, r * 3.4, 0, Math.PI * 2); ctx.fill();
+  // 白色内核 + 判定圈
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(player.x, player.y, Math.max(1.2, r * 0.62), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,255,255,0.6)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(player.x, player.y, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
 function drawWingmen() {
   for (const w of player.wingmen) {
     const inv = w.invuln > 0 && Math.floor(w.invuln * 20) % 2 === 0;
     ctx.save();
     ctx.translate(w.x, w.y);
-    ctx.scale(0.62, 0.62);
+    // 僚机与主机同步应用亲子档视觉缩放（碰撞与绘制无关）
+    ctx.scale(0.62 * (getDifficulty().visualScaleMod || 1), 0.62 * (getDifficulty().visualScaleMod || 1));
     if (inv) ctx.globalAlpha = 0.45;
     // 引擎尾焰
     ctx.save();
@@ -11931,6 +12058,9 @@ function playerHit() {
     vibrateGamepad(0.45, 150); // 中弹中等震动
   }
   player.invuln = CFG.invulnTime + (player.invulnBonus || 0);
+  // P1-A：亲子档受击无敌 1.5s；其余三档仍用 CFG.invulnTime + 战机加成，逐帧不变
+  const _diffInv = getDifficulty().iFrameDuration;
+  if (_diffInv) player.invuln = _diffInv + (player.invulnBonus || 0);
   updateHUD();
   if (player.hp <= 0) endLevel(false);
 }
@@ -15048,7 +15178,10 @@ function updateWaves(dt) {
       game.warnText = '';
     }
     if (game.time >= nextWave.t) {
-      const grace = nextWave.grace != null ? nextWave.grace : GAME_CONFIG.waveGate.grace;
+      const baseGrace = nextWave.grace != null ? nextWave.grace : GAME_CONFIG.waveGate.grace;
+      // P1-A：亲子档波次宽限至少 10s；其余三档 waveGrace=0，走原公式逐帧不变
+      const diffGrace = getDifficulty().waveGrace || 0;
+      const grace = diffGrace ? Math.max(baseGrace, diffGrace) : baseGrace;
       const needClear = nextWave.requireClear && game.monsters.length > 0;
       if (needClear && game.time - nextWave.t < grace) {
         waitingGate = true;
@@ -18439,7 +18572,7 @@ function startGame(level, opts) {
   initAudio(); // 覆盖关卡选择/下一关等不经过标题页的开局路径
   const keepWingmen = !!(opts && opts.keepWingmen);
   const diff = clamp(
-    (opts && opts.difficulty != null) ? (opts.difficulty | 0) : (save.difficulty | 0),
+    (opts && opts.difficulty != null) ? diffIndex(opts.difficulty) : diffIndex(save.difficulty),
     0, DIFFICULTIES.length - 1
   );
   game.level = level;
@@ -18521,6 +18654,8 @@ function startGame(level, opts) {
   player.fireRateMult *= ship.cdMult;
   player.dashCDMult *= ship.dashMult;
   player.maxShield += ship.shieldBonus;
+  // P1-A：亲子档额外 +2 护盾上限（不是无限盾），普通/困难/噩梦为 0
+  player.maxShield += getDifficulty().shieldBonus || 0;
   player.shield = player.maxShield;
   if (!keepWingmen && game.module === 0) { acquireWingman(); acquireWingman(); }
   if (!keepWingmen && ship.extraWingman) acquireWingman();
@@ -18539,11 +18674,22 @@ function startGame(level, opts) {
 }
 
 // 恢复“进行中”的进度：以上一局快照续玩（关卡/分数/波次/血量/武器）
+// 新旧快照的难度解析：新快照优先 difficultyId；旧快照的数字 0/1/2 按普通/困难/噩梦迁移
+function snapshotDiffIndex(snap) {
+  if (snap && typeof snap.difficultyId === 'string') return diffIndex(snap.difficultyId);
+  if (snap && snap.difficulty != null) {
+    const oldIdx = Math.floor(Number(snap.difficulty));
+    if (Number.isFinite(oldIdx)) {
+      return diffIndex(['normal', 'hard', 'nightmare'][clamp(oldIdx, 0, 2)] || 'normal');
+    }
+  }
+  return diffIndex(save.difficulty);
+}
 function resumeGame(snap) {
   if (!snap) { startGame(0); return; }
   const lvIdx = clamp(snap.level | 0, 0, LEVELS.length - 1);
   const lv = LEVELS[lvIdx];
-  const snapDiff = clamp(snap.difficulty | 0, 0, DIFFICULTIES.length - 1);
+  const snapDiff = snapshotDiffIndex(snap);
   // 先用 startGame 建立干净的关卡初始态（星空、HUD、状态切换等）
   startGame(lvIdx, { difficulty: snapDiff });
   // 还原累计统计
@@ -18590,16 +18736,28 @@ function resumeGame(snap) {
   game.eliteList = [];
   game.overloadTime = 0;
   game.overloadNext = GAME_CONFIG.combo.overloadStep;
-  player.maxShield = clamp(snap.maxShield | 0, GAME_CONFIG.maxShield, GAME_CONFIG.maxShield + GAME_CONFIG.rescueBonus.shield);
+  // 亲子档护盾上限 +2：快照可能来自旧版本，先保证加成下限，再受救援上限约束
+  const diffShield = getDifficulty(snapDiff).shieldBonus || 0;
+  player.maxShield = clamp(
+    snap.maxShield | 0,
+    GAME_CONFIG.maxShield + diffShield,
+    GAME_CONFIG.maxShield + GAME_CONFIG.rescueBonus.shield + diffShield
+  );
   player.shield = clamp(player.shield, 0, player.maxShield);
   game.rescues = (Array.isArray(snap.rescues) ? snap.rescues : [])
     .filter(r => r && Number.isFinite(+r.x) && Number.isFinite(+r.y))
     .slice(0, RESCUE_CFG.times.length)
-    .map(r => ({
-      x: clamp(+r.x, 20, W - 20), y: clamp(+r.y, -60, H + 40),
-      vy: +r.vy || RESCUE_CFG.fallSpeed, t: +r.t || 0,
-      hold: clamp(+r.hold || 0, 0, RESCUE_CFG.holdTime), lost: 0,
-    }));
+    .map(r => {
+      const rt = getDifficulty(snapDiff).rescueTimeout || 0;
+      const life = (r.life != null && Number.isFinite(+r.life)) ? clamp(+r.life, 0, 999) : (rt > 0 ? rt : null);
+      const maxLife = (r.maxLife != null && Number.isFinite(+r.maxLife)) ? clamp(+r.maxLife, 0.1, 999) : (life != null ? life : null);
+      return {
+        x: clamp(+r.x, 20, W - 20), y: clamp(+r.y, -60, H + 40),
+        vy: +r.vy || RESCUE_CFG.fallSpeed, t: +r.t || 0,
+        hold: clamp(+r.hold || 0, 0, RESCUE_CFG.holdTime), lost: 0,
+        life, maxLife,
+      };
+    });
   // 还原僚机（数量 / 左右槽位 / 剩余生命）
   player.wingmen = [];
   for (const s of (snap.wingmen || [])) {
@@ -18636,7 +18794,7 @@ function resumeSummary(snap) {
   const lv = LEVELS[lvIdx];
   const total = lv.waves.length;
   const stage = snap.bossActive ? 'BOSS 战' : `波次 ${Math.min(snap.waveIdx | 0, total)}/${total}`;
-  const diffName = DIFFICULTIES[clamp(snap.difficulty | 0, 0, DIFFICULTIES.length - 1)].name;
+  const diffName = DIFFICULTIES[snapshotDiffIndex(snap)].name;
   return `第 ${lvIdx + 1} 关 · ${lv.name} · ${diffName} · ${stage} · 得分 ${(snap.score | 0).toLocaleString()}`;
 }
 
@@ -18678,7 +18836,7 @@ function retryBoss() {
   renderTilt = 0;
   game.bossRetry = false;
   player.x = W / 2; player.y = H - 100;
-  player.hp = player.maxHp || CFG.maxHP; player.maxShield = GAME_CONFIG.maxShield; player.shield = GAME_CONFIG.maxShield; player.shieldRegenTimer = 0; player.invuln = 1.5; player.fireCD = 0;
+  player.hp = player.maxHp || CFG.maxHP; player.maxShield = GAME_CONFIG.maxShield + (getDifficulty().shieldBonus || 0); player.shield = player.maxShield; player.shieldRegenTimer = 0; player.invuln = 1.5; player.fireCD = 0;
   player.deployT = 0; player.shieldHitT = 0;
   player.weapon = 'normal'; player.weaponTime = 0;
   player.dashTime = 0; player.dashCD = 0; player.dashVX = 0; player.dashVY = 0;
@@ -19375,6 +19533,7 @@ function render() {
     drawBullets();
     drawParticles();
     drawRings();
+    drawPlayerHitCore();   // 顶部光点：不被弹幕/特效遮挡
     drawBossRageText();
     return;
   }
@@ -19401,6 +19560,7 @@ function render() {
   drawRings();
   drawDebris();
   drawFloatTexts();
+  drawPlayerHitCore();   // P1-A：精确受击点始终盖在弹幕/特效之上
   drawWarning();
   drawBossRageText();
   drawTouchUI();
@@ -19593,9 +19753,10 @@ function updateModuleSelect() {
 function updateDiffSelect() {
   const sel = document.getElementById('diffSelect');
   if (!sel) return;
-  const cur = clamp(save.difficulty | 0, 0, DIFFICULTIES.length - 1);
+  const cur = diffIndex(save.difficulty);
+  const curId = DIFFICULTIES[cur].id;
   sel.querySelectorAll('.opt-btn').forEach(btn => {
-    btn.classList.toggle('active', (parseInt(btn.dataset.diff, 10) | 0) === cur);
+    btn.classList.toggle('active', btn.dataset.diff === curId);
   });
   const desc = document.getElementById('diffDesc');
   if (desc) {
@@ -19606,7 +19767,7 @@ function updateDiffSelect() {
 function buildLevelGrid() {
   const grid = document.getElementById('lvGrid');
   grid.innerHTML = '';
-  const diff = clamp(save.difficulty | 0, 0, DIFFICULTIES.length - 1);
+  const diff = diffIndex(save.difficulty);
   updateDiffSelect();
   LEVELS.forEach((lv, i) => {
     const locked = i >= save.unlocked;
@@ -19646,7 +19807,7 @@ function showBriefing(level, returnTo, opts) {
   briefOpts = opts || null;
   // 连续闯关/续玩时沿用当前对局难度，避免简报显示与开局难度不一致
   const diff = clamp(
-    (opts && opts.difficulty != null) ? (opts.difficulty | 0) : (save.difficulty | 0),
+    (opts && opts.difficulty != null) ? diffIndex(opts.difficulty) : diffIndex(save.difficulty),
     0, DIFFICULTIES.length - 1
   );
   const best = getBestScore(level, diff);
@@ -19716,10 +19877,15 @@ document.querySelectorAll('#moduleSelect .opt-btn').forEach(btn => {
 });
 document.getElementById('btnStart').addEventListener('click', () => { initAudio(); showBriefing(0, 'title'); });
 document.getElementById('btnLevel').addEventListener('click', () => { game.state = 'level'; hideAllOverlays(); buildLevelGrid(); document.getElementById('ovLevel').classList.remove('hidden'); });
-// 难度切换：只改存档选择，关卡解锁进度共享
+// 难度切换：只改存档选择，关卡解锁进度共享；亲子档同样通过稳定 id 保存。
 document.querySelectorAll('#diffSelect .opt-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    save.difficulty = clamp(parseInt(btn.dataset.diff, 10) | 0, 0, DIFFICULTIES.length - 1);
+    const nextId = btn.dataset.diff;
+    if (!DIFFICULTIES.some(d => d.id === nextId)) return;
+    if (nextId === save.difficulty) return;
+    // 防止误触：存在未完成对局时先确认；切换只影响之后的新对局
+    if (loadRun() && !window.confirm('检测到未完成的关卡进度。切换难度只影响之后的新对局，确定切换吗？')) return;
+    save.difficulty = nextId;
     saveSave(save);
     updateDiffSelect();
     buildLevelGrid();
@@ -19778,7 +19944,7 @@ function wipeAllData() {
   const fresh = loadSave();
   for (const k of Object.keys(save)) delete save[k];
   Object.assign(save, fresh);
-  game.difficulty = 0;
+  game.difficulty = diffIndex('normal');
   player.wingmen.length = 0;
   game.state = 'title';
   buildLevelGrid();
