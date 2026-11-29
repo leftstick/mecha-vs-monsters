@@ -1,9 +1,9 @@
 # 项目记忆：机甲大战怪兽
 
 ## 项目概况
-- 单文件 HTML5 Canvas 2D 竖版飞机射击游戏，入口 `index.html`（约 1.4 万行），Vite 构建，GitHub Pages 部署。
-- 13 关、18 种小怪、13 个 Boss，4 枚勋章（通关/精准/无伤/救援），救援、地面目标、武器、僚机、磁极、冲刺、合金成长。
-- 存档：`localStorage` 键 `mecha_vs_monsters_save_v1`；续玩快照 `mecha_vs_monsters_run_v1`。
+- 单文件 HTML5 Canvas 2D 竖版飞机射击游戏，入口 `index.html`（约 1.9 万行），Vite 构建，GitHub Pages 部署。
+- 14 关、25 种小怪、14 个 Boss，4 枚勋章（通关/精准/无伤/救援），救援、地面目标、武器、僚机、磁极、冲刺、合金成长、8 条永久升级、3 台战机。
+- 存档：`localStorage` 键 `mecha_vs_monsters_save_v1`；续玩快照 `mecha_vs_monsters_run_v1`；最近一次词缀记录 `mecha_vs_monsters_mutators_v1`。
 
 ## 当前阶段
 - Sprint 1 已完成并验证：冲刺全端可用、炸弹库存/手动、难度分层（普通/困难/噩梦）、结算星级。
@@ -15,7 +15,8 @@
 - 视觉差异化 Sprint 已完成：三战机外观/机制/武器形态三分；14 Boss 专属弹型 + 移动签名 + `sideSweep` 安全走廊；14 关近景剪影 + 空气层。
 - 以上全部已提交并推送（`ed620e9`），工作区无未提交改动。
 - 2026-11-29 端到端回归验证：14 关 / 14 Boss / 25 种小怪 / 102 个 Boss 招式全部通过（详见 `.ai-memory/20261129/daily.md`）。
-- 下一步：低优先级清理（旧随机攻击死代码，已确认为不可达分支）。
+- 2026-11-29 P0 重玩性增强批次已实现（工作区未提交）：8 种编队图案 + `dir` 侧向进场、按波次抽取的词缀（Mutator）系统、Juice 三件套（zoom punch / 分级 hitStop + Boss 慢镜 / 连击音阶 + 救援僚机）。浏览器冒烟与旧存档兼容已验证。
+- 下一步：把 P0 批次提交；随后按需推进 P1-A（外观成长）/ P1-B（亲子难度 + DDA）/ P1-C（规则型模块）/ P2（每日种子、无尽、Boss 双 deck）。
 
 ## 关键决策
 - 移动端性能：DPR 上限、60fps 调度、画质档位、微信内置浏览器运行时自适应降画质（已提交 `b780a84`）。
@@ -32,6 +33,11 @@
 - 战机差异化：同一拾取物在不同机体上形态与数值不同（激光宽度/数量、霰弹 5/7/3、火箭 3/3/2），护盾交互也按机体分派；不只做换色。
 - Boss 差异化：弹型/颜色/旋臂参数/移动缺口由 `BOSS_SIGNATURES` 驱动，每个 Boss 至少 3 招签名；新增招式必须先有预警与真实缺口。
 - 背景层次：远景（既有）+ 空气层（色雾/体积光/尘埃/暗角）+ 近景边缘剪影三层；剪影不进入战斗判定区。
+- 编队图案与进场方向解耦：`pattern` 只决定出生坐标/进场速度，`dir` 决定从 `top` / `left` / `right` / `both` 入场；8 种图案 `line/v/wave/column/cross/spiral/scatter/pincer`，旧数据缺 `dir` 时行为不变。
+- 侧向入场必须先预警：`standby` 阶段在左右边缘画光带 + 向内箭头 ≥0.9 秒，之后才 `sideEnter`；这段时间敌人不移动、不开火。
+- 词缀（Mutator）按「波次」投放而不是单只怪：同一波共享外观与属性；词缀只改敌人属性/死亡行为/掉落，绝不改弹幕几何。`magnetic` 只牵引同类敌人位置，不弯折玩家子弹。
+- 词缀种子：`seed = hashSeed(levelIndex+1, levelRuns[level]+1)`，`levelRuns` 入存档；前 3 关固定 0 个，最多 2 个，普通难度双词缀率 ≤25%。
+- 手感参数：`punchZoom(amp)` 使 `game.zoom` 在 0.15s 内 1.0→1.03→1.0；小型击杀 hitStop 0.04s、精英 0.15s；Boss 死亡 0.4s hitStop + `timeScale=0.25` 持续 1.2s。`timeScale` 只乘到 `update(dt)` 与 `game.time`，不影响 DOM HUD 与音频。
 
 ## 待办（Sprint 4 摘要）
 - Sprint 4：相位机制通用化 + 第 14 关「相位回廊」双核 Boss（已完成，随 `ed620e9` 上线）。
@@ -62,3 +68,11 @@
 | 安全走廊 | Safe Corridor | `hsafe` 预警高亮的整条横向无弹带，用于侧向弹墙的读招 | 2026-11-14 |
 | 生态框景 | Biome Frame | 每关两侧的近景剪影层，类型由 `BIOME_FRAMES` 指定 | 2026-11-14 |
 | 空气层 | Ambient Overlay | 关卡色雾、体积光、尘埃/余烬、速度线与暗角的合成层 | 2026-11-14 |
+| 编队图案 | Pattern | `LINE/v/wave/column/cross/spiral/scatter/pincer` 8 种出生队形；只决定出生几何，不做随机弹道 | 2026-11-29 |
+| 进场方向 | Entry Dir | `dir` 字段：`top`（默认）/`left`/`right`/`both`；侧向入场有 ≥0.9s 边缘预警 | 2026-11-29 |
+| 词缀 | Mutator | 按波次施加的敌人属性变体（swift/armored/splitter/golden/magnetic/swarm/silent），只改属性与外观 | 2026-11-29 |
+| 词缀种子 | Mutator Seed | `hashSeed(关卡, 该关累计游玩次数)`；同一 seed 必得同一组词缀，可复现 | 2026-11-29 |
+| 镜头冲击 | Zoom Punch | 大型敌人击杀时 `game.zoom` 0.15s 内 1.0→1.03→1.0，与 shake 叠加 | 2026-11-29 |
+| 时间膨胀 | Time Scale | Boss 死亡慢镜：0.4s hitStop 后 `timeScale=0.25` 持续 1.2s，只作用于 update dt | 2026-11-29 |
+| 连击音阶 | Combo Pitch | `sfx(type, pitch)` 的 `pitch` 为半音；每 5 连击 +1，上限 +12，断连归零 | 2026-11-29 |
+| 救援僚机 | Rescue Wingman | 救回幸存者后跟随 20s 的临时僚机，绿色救援舱 + 小人剪影，复用 wingmen 管道 | 2026-11-29 |

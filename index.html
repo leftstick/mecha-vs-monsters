@@ -76,6 +76,18 @@
   .combo-over{display:none;font-size:10px;font-weight:900;letter-spacing:1px;color:#ffe066;text-shadow:0 0 8px rgba(255,110,40,0.9);}
   .combo-row.overload .combo-track i{background:linear-gradient(90deg,#ff5533,#ffd23f);}
   .combo-row.overload .combo-over{display:block;}
+  /* 词缀（P0-2）：左侧常驻小徽章 + 顶部来袭横幅 */
+  .mutator-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-width:clamp(120px,32vw,190px);}
+  .mutator-chips .chip{font-size:9px;font-weight:800;letter-spacing:.4px;padding:1px 5px;border-radius:6px;
+    border:1px solid currentColor;background:rgba(0,0,0,0.3);white-space:nowrap;}
+  .mutator-banner{position:fixed;left:50%;top:calc(86px + env(safe-area-inset-top));z-index:36;
+    transform:translate(-50%,-8px);padding:8px 16px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(10,18,30,0.94),rgba(6,10,18,0.86));
+    border:1px solid rgba(255,210,63,0.45);box-shadow:0 0 22px rgba(255,170,40,0.28);
+    color:#ffe6a0;font-size:clamp(12px,3.4vw,15px);font-weight:800;letter-spacing:1px;
+    white-space:nowrap;pointer-events:none;opacity:0;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+    transition:opacity .18s ease,transform .18s ease;}
+  .mutator-banner.show{opacity:1;transform:translate(-50%,0);}
 
   /* 底部血条/护盾条（居中，中间射击区留白） */
   .hud-bars{grid-row:3;grid-column:1 / -1;justify-self:center;align-self:end;
@@ -428,6 +440,7 @@
       <span class="hud-level" id="hLvName">轨道坟场</span>
     </div>
     <div class="wave-pips" id="wavePips"></div>
+    <div class="mutator-chips" id="mutatorChips"></div>
     <div class="hud-row weapon-row" id="weaponRow" style="opacity:0">
       <span class="hud-label">WPN</span>
       <span class="hud-val" id="hWp">普通</span>
@@ -479,6 +492,7 @@
   <!-- 中上：Boss 血条（占用左右面板之间的一列，窄屏也不会压字） -->
   <div id="bossBar"><div class="name" id="bossName">BOSS</div><div class="track"><div class="fill" id="bossFill" style="width:100%"></div><i class="tick t70"></i><i class="tick t35"></i></div></div>
 </div>
+<div class="mutator-banner" id="mutatorBanner"></div>
 <button id="pauseBtn">Ⅱ</button>
 <button id="bgmBtn" title="背景音乐">♪</button>
 <div id="touchArea"></div>
@@ -1102,32 +1116,32 @@ const LEVELS = [
   { name:'撒哈拉沙漠', bg:['#3a2010','#6a4020','#9a6030'], starColor:'#ffe0a0', particle:'sand', ground:'desert',
     waves:[ {t:0,type:'bug',n:6,pattern:'wave'}, {t:8,type:'scorpion',n:5,pattern:'v'}, {t:16,type:'bug',n:8,pattern:'line'}, {t:24,type:'turret',n:4,pattern:'line'} ], boss:'colossus' },
   { name:'火星', bg:['#3a0a0a','#5a1a0a','#7a2a1a'], starColor:'#ffaa88', particle:'ember', ground:'mars',
-    waves:[ {t:0,type:'ufo',n:5,pattern:'line'}, {t:8,type:'bug',n:8,pattern:'wave'}, {t:16,type:'turret',n:4,pattern:'v'}, {t:22,type:'scorpion',n:6,pattern:'line'} ], boss:'dragon' },
+    waves:[ {t:0,type:'ufo',n:5,pattern:'line'}, {t:8,type:'bug',n:8,pattern:'wave'}, {t:16,type:'turret',n:4,pattern:'column'}, {t:22,type:'scorpion',n:6,pattern:'scatter'} ], boss:'dragon' },
   { name:'月球', bg:['#0a0a18','#1a1a2a','#2a2a3a'], starColor:'#ccccff', particle:'star', ground:'moon',
-    waves:[ {t:0,type:'turret',n:5,pattern:'line'}, {t:8,type:'ufo',n:4,pattern:'v'}, {t:16,type:'bug',n:10,pattern:'wave'}, {t:24,type:'bomber',n:2,pattern:'line'}, {t:32,type:'shieldbearer',n:2,pattern:'line'} ], boss:'guardian' },
+    waves:[ {t:0,type:'turret',n:5,pattern:'line'}, {t:8,type:'ufo',n:4,pattern:'pincer'}, {t:16,type:'bug',n:10,pattern:'cross'}, {t:24,type:'bomber',n:2,pattern:'line'}, {t:32,type:'shieldbearer',n:2,pattern:'line'} ], boss:'guardian' },
   { name:'非洲大草原', bg:['#1a2a0a','#2a4a1a','#3a6a2a'], starColor:'#aaff88', particle:'leaf', ground:'savanna',
-    waves:[ {t:0,type:'scorpion',n:6,pattern:'v'}, {t:8,type:'octopus',n:8,pattern:'wave'}, {t:16,type:'bomber',n:3,pattern:'line'}, {t:24,type:'turret',n:5,pattern:'v'} ], boss:'beastking' },
+    waves:[ {t:0,type:'scorpion',n:6,pattern:'v'}, {t:8,type:'octopus',n:8,pattern:'spiral'}, {t:16,type:'bomber',n:3,pattern:'line'}, {t:24,type:'turret',n:5,pattern:'v'} ], boss:'beastking' },
   { name:'热带雨林', bg:['#0a2a1a','#1a4a2a','#2a6a3a'], starColor:'#88ffaa', particle:'rain', ground:'jungle',
-    waves:[ {t:0,type:'bug',n:8,pattern:'wave'}, {t:8,type:'ufo',n:5,pattern:'line'}, {t:16,type:'scorpion',n:8,pattern:'v'}, {t:24,type:'bomber',n:3,pattern:'line'} ], boss:'vinetitan' },
+    waves:[ {t:0,type:'bug',n:8,pattern:'wave'}, {t:8,type:'ufo',n:5,pattern:'scatter'}, {t:16,type:'scorpion',n:8,pattern:'column'}, {t:24,type:'bomber',n:3,pattern:'pincer',dir:'left'} ], boss:'vinetitan' },
   { name:'海王星', bg:['#0a1a3a','#1a3a6a','#2a5aaa'], starColor:'#aaccff', particle:'snow', ground:'neptune',
-    waves:[ {t:0,type:'turret',n:6,pattern:'line'}, {t:8,type:'bomber',n:3,pattern:'v'}, {t:16,type:'bug',n:12,pattern:'wave'}, {t:24,type:'ufo',n:6,pattern:'line'}, {t:32,type:'minelayer',n:3,pattern:'v'} ], boss:'kraken' },
+    waves:[ {t:0,type:'turret',n:6,pattern:'line'}, {t:8,type:'bomber',n:3,pattern:'v'}, {t:16,type:'bug',n:12,pattern:'cross'}, {t:24,type:'ufo',n:6,pattern:'scatter'}, {t:32,type:'minelayer',n:3,pattern:'v'} ], boss:'kraken' },
   { name:'土星极光环', bg:['#030b1e','#0a2440','#124a5a'], starColor:'#aaffee', particle:'aurora', ground:'enceladus',
-    waves:[ {t:0,type:'crystal',n:4,pattern:'line'}, {t:8,type:'jelly',n:5,pattern:'wave'}, {t:16,type:'crystal',n:6,pattern:'v'}, {t:24,type:'jelly',n:4,pattern:'line'}, {t:32,type:'ufo',n:5,pattern:'wave'} ], boss:'frostqueen' },
+    waves:[ {t:0,type:'crystal',n:4,pattern:'line'}, {t:8,type:'jelly',n:5,pattern:'pincer',dir:'right'}, {t:16,type:'crystal',n:6,pattern:'spiral'}, {t:24,type:'jelly',n:4,pattern:'line'}, {t:32,type:'ufo',n:5,pattern:'wave'} ], boss:'frostqueen' },
   { name:'黑洞·事件视界', bg:['#020106','#0b0518','#1a0a2e'], starColor:'#d9c8ff', particle:'void', ground:null,
-    waves:[ {t:0,type:'gravity',n:4,pattern:'v'}, {t:8,type:'rift',n:3,pattern:'line'}, {t:16,type:'gravity',n:6,pattern:'wave'}, {t:24,type:'rift',n:4,pattern:'v'}, {t:32,type:'bomber',n:3,pattern:'line'} ], boss:'singularity' },
+    waves:[ {t:0,type:'gravity',n:4,pattern:'column'}, {t:8,type:'rift',n:3,pattern:'scatter'}, {t:16,type:'gravity',n:6,pattern:'wave'}, {t:24,type:'rift',n:4,pattern:'v'}, {t:32,type:'bomber',n:3,pattern:'pincer'} ], boss:'singularity' },
   { name:'磁暴风暴', bg:['#1a0a2e','#2a0a44','#3a1058'], starColor:'#ccbbff', particle:'spark', ground:'storm', phaseMode:'polarity',
-    waves:[ {t:0,type:'polarbot',n:5,pattern:'line'}, {t:8,type:'stormcloud',n:3,pattern:'v'}, {t:16,type:'polarbot',n:7,pattern:'wave'}, {t:24,type:'discharger',n:4,pattern:'line'}, {t:32,type:'polarbot',n:6,pattern:'v'} ], boss:'magnetar' },
+    waves:[ {t:0,type:'polarbot',n:5,pattern:'cross'}, {t:8,type:'stormcloud',n:3,pattern:'pincer'}, {t:16,type:'polarbot',n:7,pattern:'wave'}, {t:24,type:'discharger',n:4,pattern:'line'}, {t:32,type:'polarbot',n:6,pattern:'scatter'} ], boss:'magnetar' },
   { name:'蜂巢虫群', bg:['#2a1a05','#4a2a0a','#6a3a10'], starColor:'#ffdd88', particle:'honey', ground:'hive',
-    waves:[ {t:0,type:'drone',n:6,pattern:'line'}, {t:8,type:'kamikaze',n:4,pattern:'v'}, {t:16,type:'drone',n:8,pattern:'wave'}, {t:24,type:'queen',n:1,pattern:'line'}, {t:32,type:'kamikaze',n:5,pattern:'v'}, {t:40,type:'repairdrone',n:2,pattern:'line'} ], boss:'swarmmother' },
+    waves:[ {t:0,type:'drone',n:6,pattern:'line'}, {t:8,type:'kamikaze',n:4,pattern:'pincer'}, {t:16,type:'drone',n:8,pattern:'spiral'}, {t:24,type:'queen',n:1,pattern:'line'}, {t:32,type:'kamikaze',n:5,pattern:'scatter'}, {t:40,type:'repairdrone',n:2,pattern:'line'} ], boss:'swarmmother' },
   { name:'日冕矿带', bg:['#1a0702','#3a1404','#5c2a08'], starColor:'#ffcc88', particle:'ember', ground:'solar',
-    waves:[ {t:0,type:'solaris',n:4,pattern:'v'}, {t:8,type:'flarejet',n:5,pattern:'line'}, {t:16,type:'turret',n:4,pattern:'line'}, {t:24,type:'solaris',n:6,pattern:'wave'}, {t:32,type:'flarejet',n:6,pattern:'v'}, {t:40,type:'solaris',n:4,pattern:'line'} ], boss:'helios' },
+    waves:[ {t:0,type:'solaris',n:4,pattern:'column'}, {t:8,type:'flarejet',n:5,pattern:'line'}, {t:16,type:'turret',n:4,pattern:'cross'}, {t:24,type:'solaris',n:6,pattern:'spiral'}, {t:32,type:'flarejet',n:6,pattern:'v'}, {t:40,type:'solaris',n:4,pattern:'pincer'} ], boss:'helios' },
   { name:'相位回廊', bg:['#040814','#0a1430','#1a1040'], starColor:'#b8d8ff', particle:'phase', ground:'phase', phaseMode:'phase',
     waves:[
-      {t:0,type:'phasegunner',n:5,pattern:'line'},
-      {t:8,type:'phasejumper',n:4,pattern:'v'},
-      {t:16,type:'phaseshield',n:3,pattern:'line'},
-      {t:24,type:'phasegunner',n:6,pattern:'wave'},
-      {t:32,type:'phasecore',n:2,pattern:'line'},
+      {t:0,type:'phasegunner',n:5,pattern:'cross'},
+      {t:8,type:'phasejumper',n:4,pattern:'spiral'},
+      {t:16,type:'phaseshield',n:3,pattern:'pincer'},
+      {t:24,type:'phasegunner',n:6,pattern:'scatter'},
+      {t:32,type:'phasecore',n:2,pattern:'column'},
       {t:40,type:'phasejumper',n:5,pattern:'v'},
     ], boss:'duality' },
 ];
@@ -1139,6 +1153,135 @@ for (const lv of LEVELS) {
     if (w.requireClear === undefined) w.requireClear = true;
     if (w.grace === undefined) w.grace = GAME_CONFIG.waveGate.grace;
   });
+}
+
+/* ==================== 10.5 阵型表（P0-1） ====================
+ * 阵型只决定「敌人从哪儿来、以什么队形进来」，不改怪物属性、不改波次时间线。
+ * 原有 line / v / wave 的生成公式在 spawnWave 里逐字保留，新增五种是纯增量分支。
+ * 阵型与入场方向解耦：dir 决定方向，默认 'top'（屏幕上方）；'left'/'right'/'both' 为侧向入场。
+ * 侧向入场的敌人先在屏幕外待命 SIDE_ENTRY_WARN 秒并画出边缘预警，之后才横向切入——
+ * 这条待命期是「所有伤害轨迹先有预警」红线的一部分，任何新阵型都不得绕过它。
+ * 维护提示：想加第 9 种阵型，只需在这里登记 + 在 spawnWave 里加一个分支，其余管道不用动。
+ */
+const PATTERN_DEFS = {
+  line:    { name: '横列', side: false },
+  v:       { name: '雁形', side: false },
+  wave:    { name: '波次', side: false },
+  column:  { name: '纵列', side: false },   // 同一条竖线依次压上，逼玩家横向挪位
+  cross:   { name: '十字', side: false },   // 一横排 + 一纵列，中间留空
+  spiral:  { name: '螺旋', side: false },   // 从外圈向内收拢，越晚出现越靠近中线
+  scatter: { name: '散兵', side: false },   // 黄金分割散布，避免固定站位被背板
+  pincer:  { name: '钳形', side: true  },   // 默认两侧切入，可用 dir 收窄成单侧
+};
+// 侧向入场的屏幕外待命时长（秒）。红线要求 ≥0.6s，这里留 0.3s 余量吸收帧抖动。
+const SIDE_ENTRY_WARN = 0.9;
+// 侧向入场的起始位置：屏幕左右边缘各再外扩这么多像素
+const SIDE_ENTRY_MARGIN = 46;
+// 合法的入场方向；缺省 / 非法值一律按 'top' 处理，旧波次定义无需改动即可保持原行为
+const ENTRY_DIRS = ['top', 'left', 'right', 'both'];
+
+/* ==================== 10.6 变异体表（P0-2） ====================
+ * 变异体只能改写「敌人自身的属性」。这里每一条都是 hp / speed / score / 掉落率 一类的乘法，
+ * 没有任何一条会生成子弹、改变弹道或弯曲子弹——「变异体绝不改变子弹几何形状」是硬约束。
+ * 想加新变异体：在表里加一条即可，抽取、UI、存档、绘制都是按表驱动的。
+ */
+const MUTATORS = {
+  swift:    { name: '疾行', icon: '⚡', color: '#5fd0ff', speedMult: 1.30, hpMult: 0.70, scoreMult: 1.20,
+              desc: '移速 ×1.3，血量 ×0.7' },
+  armored:  { name: '护壳', icon: '▣', color: '#c9d2e0', speedMult: 0.90, hpMult: 1.80, scoreMult: 1.50,
+              desc: '血量 ×1.8，破壳时爆出两只小体型' },
+  splitter: { name: '分裂', icon: '✳', color: '#ffab5c', speedMult: 1.00, hpMult: 1.00, scoreMult: 1.30,
+              desc: '死亡时分裂成两只 0.6 倍残骸' },
+  golden:   { name: '金蛋', icon: '★', color: '#ffd23f', speedMult: 1.00, hpMult: 1.00, scoreMult: 2.00,
+              desc: '分数 ×2、合金 ×2、宝箱掉率 ×3' },
+  magnetic: { name: '磁化', icon: '◎', color: '#b478ff', speedMult: 0.90, hpMult: 1.20, scoreMult: 1.40,
+              desc: '把周围同类牵引向自己（不改变弹道）' },
+  swarm:    { name: '蜂群', icon: '⁂', color: '#7dff9c', speedMult: 1.10, hpMult: 0.50, scoreMult: 1.20,
+              desc: '数量 +50%，单体血量 ×0.5' },
+  silent:   { name: '静默', icon: '◌', color: '#9fb0c4', speedMult: 1.50, hpMult: 1.00, scoreMult: 1.40,
+              desc: '放弃开火，移速 ×1.5' },
+};
+const MUTATOR_KEYS = Object.keys(MUTATORS);
+const MUTATOR_CFG = {
+  firstLevel: 3,            // 索引 0–2（第 1–3 关）固定不出词缀，保新手期
+  maxPerLevel: 2,           // 每关每局最多 2 个词缀，分别挂在不同波次
+  // 普通难度下「双词缀」的出现率上限收紧到 25%，保证默认难度不被随机性推高
+  doubleChance: [0.22, 0.45, 0.65],
+  singleChance: 0.55,       // 未命中双词缀时，仍有 55% 概率出单个；其余为「无词缀」局
+  storeKey: 'mecha_vs_monsters_mutators_v1',
+};
+
+// 可复现 PRNG：同一 (关卡, 该关游玩次数) 必然抽出同一套词缀，方便回放与 bug 复现
+function hashSeed(a, b) {
+  let h = (a | 0) * 374761393 + (b | 0) * 668265263;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// 抽取本关词缀计划：seed = 关卡索引 + 该关累计游玩次数（runCount，持久化在存档里）。
+// 词缀挂在「波次」而不是单只怪上：同一波全部敌人共享外观与属性变化，
+// 蜂群还能直接扩波次数量，金蛋的掉率提升也才有体感。
+function pickMutatorPlan(levelIndex, runCount, difficulty) {
+  const empty = { seed: 0, waves: [], kinds: [] };
+  if (levelIndex < MUTATOR_CFG.firstLevel || !LEVELS[levelIndex]) return empty;
+  const lv = LEVELS[levelIndex];
+  // 候选波次：排除蜂后这类 trickle:false 的精英单体波，避免数量/血量倍率把精英战推爆
+  const cand = [];
+  lv.waves.forEach((w, i) => {
+    const mt = MONSTER_TYPES[w.type];
+    if (mt && mt.trickle !== false && w.n >= 1) cand.push(i);
+  });
+  if (!cand.length) return empty;
+  const seed = hashSeed(levelIndex + 1, (runCount | 0) + 1);
+  const rng = mulberry32(seed);
+  const roll = rng();
+  const dbl = MUTATOR_CFG.doubleChance[clamp(difficulty | 0, 0, 2)] || MUTATOR_CFG.doubleChance[0];
+  let count = 0;
+  if (roll < dbl) count = 2;
+  else if (roll < dbl + MUTATOR_CFG.singleChance) count = 1;
+  count = Math.min(count, MUTATOR_CFG.maxPerLevel, cand.length);
+  if (count <= 0) return empty;
+  // 词缀不重复，保证一局里两个词缀提供两种不同的读招/走位压力
+  const pool = MUTATOR_KEYS.slice();
+  const picked = [];
+  for (let i = 0; i < count; i++) {
+    picked.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  }
+  // 波次不重复；同一波只挂一个词缀
+  const idxPool = cand.slice();
+  const waves = [];
+  for (const kind of picked) {
+    const idx = idxPool.splice(Math.floor(rng() * idxPool.length), 1)[0];
+    waves.push({ idx, kind });
+  }
+  waves.sort((a, b) => a.idx - b.idx);
+  return { seed, waves, kinds: waves.map(w => w.kind) };
+}
+// 抽到的词缀写入 localStorage，便于复盘「这一局为什么变难了」与每日种子复用
+function rememberMutatorPlan(levelIndex, runCount, plan) {
+  if (!plan) return;
+  try {
+    const rec = {
+      level: levelIndex, run: runCount, seed: plan.seed, kinds: plan.kinds, ts: Date.now(),
+    };
+    localStorage.setItem(MUTATOR_CFG.storeKey, JSON.stringify(rec));
+  } catch (e) {}
+}
+// 本局抽到的词缀（HUD 展示 / spawnWave 查询用）；startGame 时重新抽取
+let mutatorPlan = { seed: 0, waves: [], kinds: [] };
+let mutatorAnnounced = {};   // 已弹过「词缀来袭」提示的波次索引
+function waveMutatorKind(waveIdx) {
+  for (const w of mutatorPlan.waves) if (w.idx === waveIdx) return w.kind;
+  return null;
 }
 
 // 相位关卡：第 11 关为磁极相位，第 14 关为观测相位；共用玩家极性切换与 UI。
@@ -1506,13 +1649,26 @@ function loadSave() {
         if (migrated && upgrades.bomb) upgrades.bomb = clamp(upgrades.bomb * 2, 0, 20);
         const module = clamp(Math.floor(Number(data.module)) || 0, 0, MODULES.length - 1);
         const ship = SHIP_TYPES.some(s => s.key === data.ship) ? data.ship : 'balanced';
-        const out = { v: 2, unlocked, bestScores, medals, stars, difficulty, alloy, upgrades, module, ship };
+        // runCount：累计开局次数；levelRuns：每关累计游玩次数（P0-2 词缀种子）。
+        // 旧存档没有这些字段时按 0 / 空表起步，不会破坏任何既有进度。
+        const runCount = Math.max(0, Math.floor(Number(data.runCount)) || 0);
+        const levelRuns = {};
+        if (data.levelRuns && typeof data.levelRuns === 'object' && !Array.isArray(data.levelRuns)) {
+          for (const [k, v] of Object.entries(data.levelRuns)) {
+            const idx = Number(k);
+            const n = Math.floor(Number(v));
+            if (Number.isFinite(idx) && idx >= 0 && idx < LEVELS.length && Number.isFinite(n) && n >= 0) {
+              levelRuns[idx] = n;
+            }
+          }
+        }
+        const out = { v: 2, unlocked, bestScores, medals, stars, difficulty, alloy, upgrades, module, ship, runCount, levelRuns };
         if (migrated) saveSave(out);
         return out;
       }
     }
   } catch(e) {}
-  return { v: 2, unlocked: 1, bestScores: {}, medals: {}, stars: {}, difficulty: 0, alloy: 0, upgrades: {}, module: 0, ship: 'balanced' }; // 默认解锁第 1 关
+  return { v: 2, unlocked: 1, bestScores: {}, medals: {}, stars: {}, difficulty: 0, alloy: 0, upgrades: {}, module: 0, ship: 'balanced', runCount: 0, levelRuns: {} }; // 默认解锁第 1 关
 }
 function saveSave(data) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch(e) {}
@@ -1521,6 +1677,8 @@ let save = loadSave();
 if (!save.upgrades || typeof save.upgrades !== 'object') save.upgrades = {};
 if (save.alloy == null) save.alloy = 0;
 if (save.module == null) save.module = 0;
+if (save.runCount == null) save.runCount = 0;
+if (!save.levelRuns || typeof save.levelRuns !== 'object' || Array.isArray(save.levelRuns)) save.levelRuns = {};
 if (!SHIP_TYPES.some(s => s.key === save.ship)) save.ship = 'balanced';
 // 合金：击毁精英 / Boss、结算星级发放；不做局内刷取。
 // 高难度按 alloyMult 结算，但基础产出刻意压到「一次全通点不满一条线」。
@@ -1661,7 +1819,10 @@ function saveRunSnapshot() {
       weaponTime: player.weaponTime,
       bombs: player.bombs,
       polarity: player.polarity,
-      wingmen: player.wingmen.map(w => ({ side: w.side, slot: w.slot, hp: w.hp, maxHp: w.maxHp })),
+      wingmen: player.wingmen.map(w => ({
+        side: w.side, slot: w.slot, hp: w.hp, maxHp: w.maxHp,
+        rescue: w.rescue ? 1 : 0, life: w.life || 0, maxLife: w.maxLife || 0,
+      })),
       pity: game.powerupPity,
       rescues: game.rescues.map(r => ({ x: r.x, y: r.y, vy: r.vy, t: r.t, hold: r.hold })),
       rescueTotal: game.rescueTotal,
@@ -1762,6 +1923,14 @@ let game = {
   flash: 0,        // 全屏闪光强度
   flashColor: '#ffffff',
   hitStop: 0,      // 命中停顿（秒）
+  // ---- P0-3 手感三件套 ----
+  zoom: 1,         // 镜头冲击缩放（1.0 = 无缩放），由 render 时 translate+scale 应用
+  zoomT: 0,        // zoom 冲击剩余时间（秒）
+  zoomAmp: 0,      // zoom 冲击幅度（0.03 = 1.0 → 1.03）
+  timeScale: 1,    // 时间缩放（Boss 击杀慢镜），只作用于 update 的 dt，不影响 HUD/音频
+  timeScaleT: 0,   // 慢镜剩余时间（秒）
+  comboPitch: 0,   // 连击半音累积（每 5 连击 +1，上限 +12），断连归零
+  comboPulse: 0,   // 连击数字缩放脉冲计时（0→1，仅视觉）
 };
 
 // 渲染侧倾斜角（仅用于绘制平滑，不写入 player，不影响碰撞/移动）
@@ -1808,6 +1977,7 @@ let player = {
   pickupDmg: 1,
   pickupRate: 1,
   invulnBonus: 0,
+  runCount: 0,  // 本局对应的 runCount 快照（变异体 PRNG 种子 / 存档回读用）
 };
 
 let input = { left:false, right:false, up:false, down:false, shoot:false, kbShoot:false };
@@ -2775,11 +2945,44 @@ function initStars(level) {
 }
 
 /* ==================== 怪兽生成 ==================== */
-function spawnWave(wave) {
+// 把变异体属性写进怪物对象。**只改属性**：hp / 速度 / 分数 / 掉率 / 群体标记，
+// 绝不写 game.enemyBullets，也绝不改 shootInterval 之外的射击字段——见 MUTATORS 头部注释红线。
+function applyMutator(m, key) {
+  const def = MUTATORS[key];
+  if (!def) return;
+  m.mutator = key;
+  m.mutColor = def.color;
+  // 血量：先乘倍率再取整，最低保留 1，避免 0 血怪一碰就碎
+  m.maxHp = Math.max(1, Math.round(m.maxHp * def.hpMult));
+  m.hp = m.maxHp;
+  m.score = Math.round(m.score * def.scoreMult);
+  m.vy *= def.speedMult;
+  if (m.entryVX) m.entryVX *= def.speedMult;
+  if (key === 'armored') {
+    // 护壳：额外一层可见能量壳，破壳爆出两只小体型；纯属性层，不产生任何子弹
+    m.armorShieldMax = Math.max(2, Math.round(m.maxHp * 0.30));
+    m.armorShield = m.armorShieldMax;
+  } else if (key === 'golden') {
+    m.dropMult = 3;        // 宝箱掉率 ×3
+    m.goldAlloy = 2;       // 击毁额外获得 2 合金（对应「合金 ×2」）
+  } else if (key === 'splitter') {
+    m.mutSplit = true;     // 死亡时分裂，见 checkCollisions 击杀块
+  } else if (key === 'silent') {
+    m.mutSilent = true;    // 放弃开火，只靠速度施压（不改任何弹道）
+  } else if (key === 'magnetic') {
+    m.mutMagnet = true;    // 牵引周围同类（仅敌人位移，不碰玩家子弹）
+  }
+}
+
+function spawnWave(wave, waveIdx) {
   const lv = LEVELS[game.level];
   const cfg = MONSTER_TYPES[wave.type];
   const bal = getBalance();
-  const n = wave.n;
+  // 词缀按波次投放：同一波全部敌人共享词缀。只有主流程（带 waveIdx）才会命中词缀，
+  // 精英事件等临时调用不带索引，保持原行为。
+  const mutKind = (waveIdx != null && waveIdx >= 0) ? waveMutatorKind(waveIdx) : null;
+  // 蜂群：数量 +50%（向上取整），单体血量由 applyMutator 砍半
+  const n = mutKind === 'swarm' ? Math.ceil(wave.n * 1.5) : wave.n;
   const sp = GAME_CONFIG.spawn;
   const groupId = game.nextGroupId++;
   // 生成 Y 范围：刚在屏幕外上方，不太远也不太近（不会凭空出现在脸上）
@@ -2790,23 +2993,85 @@ function spawnWave(wave) {
   const maxSpread = (W - sp.marginX * 2) * waveScale;
   const spacing = Math.min(60, maxSpread / Math.max(n - 1, 1));
 
+  // 入场方向：波次没写 dir 时，钳形默认两侧切入，其余默认上方。
+  // 非法值一律回落 'top'，所以老波次定义（无 dir 字段）行为完全不变。
+  const dir = ENTRY_DIRS.includes(wave.dir)
+    ? wave.dir
+    : ((PATTERN_DEFS[wave.pattern] && PATTERN_DEFS[wave.pattern].side) ? 'both' : 'top');
+  const sideEntry = dir !== 'top';
+  if (mutKind && !mutatorAnnounced[waveIdx]) {
+    mutatorAnnounced[waveIdx] = true;
+    announceMutatorWave(mutKind);
+  }
+
   for (let i = 0; i < n; i++) {
     let x, y, vx = 0, vy = cfg.speed * CFG.baseMonsterSpeed * bal.enemySpeed;
+    // 侧向入场所需的额外字段（上方入场时保持 undefined，旧路径完全不受影响）
+    let sPhase = 'enter', sStandby = 0, sEntryVX = 0, sEntryX = 0, sSide = 0;
     const offset = (i - (n - 1) / 2) * spacing;
-    if (wave.pattern === 'line') {
+    if (sideEntry) {
+      // 侧向：先在屏幕外排队待命 ≥SIDE_ENTRY_WARN 秒（期间画边缘预警），再横向切入
+      const side = dir === 'both' ? (i % 2 === 0 ? -1 : 1) : (dir === 'left' ? -1 : 1);
+      const rank = dir === 'both' ? Math.floor(i / 2) : i;
+      const rows = dir === 'both' ? Math.ceil(n / 2) : n;
+      x = side < 0 ? -SIDE_ENTRY_MARGIN : W + SIDE_ENTRY_MARGIN;
+      y = clamp(H * 0.30 + (rank - (rows - 1) / 2) * 52, 96, H * 0.60);
+      vx = side * (cfg.speed * CFG.baseMonsterSpeed * bal.enemySpeed) * 1.6;
+      sPhase = 'standby';
+      sStandby = SIDE_ENTRY_WARN + i * 0.06;   // 轻微错峰，避免整列同帧弹出
+      sEntryVX = vx;
+      sEntryX = side < 0
+        ? clamp(W * 0.18 + rank * 26, 60, W * 0.46)
+        : clamp(W * 0.82 - rank * 26, W * 0.54, W - 60);
+      sSide = side;
+    } else if (wave.pattern === 'line') {
       x = W / 2 + offset;
       y = clamp(startY - i * 30, maxGenY, sp.minY);
     } else if (wave.pattern === 'v') {
       const half = (n - 1) / 2;
       x = W / 2 + offset;
       y = clamp(startY - Math.abs(i - half) * 40, maxGenY, sp.minY);
-    } else { // wave
+    } else if (wave.pattern === 'wave') {
+      x = W / 2 + offset;
+      y = clamp(startY - i * 20, maxGenY, sp.minY);
+      vx = (i % 2 === 0 ? 1 : -1) * 40 * bal.enemySpeed;
+    } else if (wave.pattern === 'column') {
+      // 纵列：全部压在中线上依次落下，靠竖向间距而非横向铺开制造压迫
+      x = W / 2 + offset * 0.18;
+      y = clamp(startY - i * 38, maxGenY, sp.minY);
+    } else if (wave.pattern === 'cross') {
+      // 十字：前半横排、后半纵列，中心留空让玩家有落脚点
+      const half = Math.ceil(n / 2);
+      if (i < half) {
+        x = W / 2 + (i - (half - 1) / 2) * spacing;
+        y = startY;
+      } else {
+        x = W / 2;
+        y = clamp(startY - 34 - (i - half) * 36, maxGenY, sp.minY);
+      }
+    } else if (wave.pattern === 'spiral') {
+      // 螺旋：从外圈向内收拢，越晚出现的个体离中线越近，进场期自带横向漂移
+      const ang = i * 0.95;
+      const radius = Math.min(maxSpread * 0.42, W * 0.40) * (1 - (i / Math.max(n - 1, 1)) * 0.6);
+      x = W / 2 + Math.sin(ang) * radius;
+      y = clamp(startY - i * 26, maxGenY, sp.minY);
+      vx = Math.cos(ang) * 55 * bal.enemySpeed;
+    } else if (wave.pattern === 'scatter') {
+      // 散兵：黄金分割散布，横向位置每波都不同，背板无用
+      const g = (i * 0.6180339887) % 1;
+      x = W / 2 + (g * 2 - 1) * Math.min(maxSpread * 0.46, W * 0.40);
+      y = clamp(startY - i * 24, maxGenY, sp.minY);
+    } else if (wave.pattern === 'pincer') { // pincer 被强制指到上方时，退化成雁形（保证 dir='top' 永远有合理队形）
+      const half = (n - 1) / 2;
+      x = W / 2 + offset;
+      y = clamp(startY - Math.abs(i - half) * 40, maxGenY, sp.minY);
+    } else { // 旧数据未写 pattern：保持改动前的 wave 行为
       x = W / 2 + offset;
       y = clamp(startY - i * 20, maxGenY, sp.minY);
       vx = (i % 2 === 0 ? 1 : -1) * 40 * bal.enemySpeed;
     }
-    // 确保生成位置在屏幕水平范围内
-    x = clamp(x, sp.marginX, W - sp.marginX);
+    // 确保生成位置在屏幕水平范围内（侧向入场必须留在屏幕外，跳过这道夹取）
+    if (!sideEntry) x = clamp(x, sp.marginX, W - sp.marginX);
     const shootInt = cfg.shoot ? cfg.shootInterval / bal.enemyFire : 0;
     const _mhp = Math.round(cfg.hp * diffEnemyHpScale());
     const mm = {
@@ -2819,12 +3084,19 @@ function spawnWave(wave) {
       t: Math.random() * Math.PI * 2,
       t0: Math.random() * Math.PI * 2,
       pattern: wave.pattern,
-      phase: 'enter',
+      dir,
+      phase: sPhase,
+      standby: sStandby,
+      entryVX: sEntryVX,
+      entryX: sEntryX,
+      side: sSide,
       hitFlash: 0,   // 受击闪烁计时
       kbVX: 0,       // 击退速度X
       kbVY: 0,       // 击退速度Y
       shootAlt: 0,   // 交替攻击计数（磁极/冰晶等特殊单位使用）
     };
+    // 词缀按波次投放：只改这一波的敌人属性与外观，不碰任何子弹字段。
+    if (mutKind) applyMutator(mm, mutKind);
     // 角色化敌人初始化
     if (wave.type === 'shieldbearer') {
       mm.shieldMax = 7;
@@ -2854,6 +3126,40 @@ function spawnWave(wave) {
       for (let g = 0; g < 6; g++) spawnGuard(g * Math.PI / 3, 'monster', mm);
     }
   }
+}
+
+// 词缀衍生体：分裂 / 破壳共用。只生成普通小怪，不带词缀，避免无限连锁。
+function spawnMutantSpawns(src, count, sizeMult, hpMult) {
+  const baseHp = Math.max(1, Math.round(src.maxHp * hpMult));
+  const cfg = MONSTER_TYPES[src.type] || MONSTER_TYPES.octopus;
+  const baseVy = cfg.speed * CFG.baseMonsterSpeed * getBalance().enemySpeed * 0.85;
+  for (let i = 0; i < count; i++) {
+    const dir = i % 2 === 0 ? -1 : 1;
+    game.monsters.push({
+      type: src.type,
+      x: clamp(src.x + dir * 18 * src.size, 28, W - 28),
+      y: clamp(src.y + (i ? 6 : -6), 20, H - 40),
+      vx: dir * 34,
+      vy: baseVy,
+      hp: baseHp, maxHp: baseHp,
+      size: src.size * sizeMult,
+      score: Math.max(1, Math.round(src.score * 0.25)),
+      shootCD: 0, shootInterval: 0,
+      groupId: game.nextGroupId++,
+      fireRole: 'none',
+      t: Math.random() * Math.PI * 2, t0: Math.random() * Math.PI * 2,
+      pattern: 'wave', phase: 'fight',
+      hitFlash: 0, kbVX: 0, kbVY: 0, shootAlt: 0,
+      spawnedByMutator: true,
+    });
+  }
+  addExplosion(src.x, src.y, src.mutColor || '#ffab5c', 10, 0.7);
+}
+
+// P0-3 镜头冲击：大型敌人击杀时从 1.0 冲到 1.03 再回弹，总时长 0.15 秒
+function punchZoom(amp) {
+  game.zoomAmp = amp || 0.03;
+  game.zoomT = 0.15;
 }
 
 function buildBossParts(type, bossHp, size) {
@@ -4797,6 +5103,88 @@ function drawMonsterDamage(m, vis) {
   ctx.restore();
 }
 
+// P0-2：词缀敌人的可辨识外观。只在有词缀时多画几个描边/图标，
+// 普通怪走原路径，不影响既有性能。
+function drawMutatorAura(m, vis) {
+  if (!m.mutator) return;
+  const d = MUTATORS[m.mutator];
+  if (!d) return;
+  const s = m.size;
+  const pulse = 0.7 + 0.3 * Math.sin(m.t * 4 + m.x * 0.02);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, 26 * s);
+  g.addColorStop(0, hexToRgba(d.color, 0.26 * pulse));
+  g.addColorStop(0.55, hexToRgba(d.color, 0.10));
+  g.addColorStop(1, hexToRgba(d.color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 26 * s, 0, Math.PI * 2); ctx.fill();
+  // 旋转虚线环：一眼区分「这波怪被词缀强化过」
+  ctx.strokeStyle = hexToRgba(d.color, 0.78);
+  ctx.lineWidth = 1.5 * s;
+  ctx.setLineDash([4 * s, 5 * s]);
+  ctx.lineDashOffset = -m.t * 30 * s;
+  ctx.beginPath(); ctx.arc(0, 0, 19 * s, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  // 护壳：额外一层六边形能量壳，血量越低越暗
+  if (m.mutator === 'armored' && m.armorShield > 0) {
+    const k = clamp(m.armorShield / (m.armorShieldMax || 1), 0, 1);
+    ctx.strokeStyle = hexToRgba('#dbe6f5', 0.55 + 0.35 * k);
+    ctx.lineWidth = 2 * s;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = m.t * 0.4 + i * Math.PI / 3;
+      const r = (20 + 2 * k) * s;
+      const px = Math.cos(a) * r, py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  // 头顶图标：颜色 + 符号双重编码，色弱玩家也能分辨
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = d.color;
+  ctx.font = 'bold ' + Math.round(11 * s) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(d.icon, 0, -24 * s);
+  ctx.restore();
+}
+
+// P0-1：侧向入场的屏幕外预警——左右边缘光带 + 向内箭头，
+// 持续 SIDE_ENTRY_WARN 秒后才让敌人入屏，满足「预警先于伤害/压迫」红线。
+function drawSideEntryWarns() {
+  const tt = performance.now() / 1000;
+  for (const m of game.monsters) {
+    if (m.phase !== 'standby') continue;
+    const vis = MONSTER_VISUAL[m.type] || MONSTER_VISUAL.octopus;
+    const col = vis.accent || '#ffcc66';
+    const side = m.side || -1;
+    const edge = side < 0 ? 0 : W;
+    const blink = 0.5 + 0.5 * Math.sin(tt * 18 + m.y * 0.05);
+    const y = m.y, band = Math.max(38, 52 * m.size);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(edge, 0, edge - side * 76, 0);
+    g.addColorStop(0, hexToRgba(col, 0.42 * blink));
+    g.addColorStop(0.45, hexToRgba(col, 0.14 * blink));
+    g.addColorStop(1, hexToRgba(col, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(side < 0 ? 0 : W - 76, y - band / 2, 76, band);
+    ctx.strokeStyle = hexToRgba(col, 0.8 * blink);
+    ctx.lineWidth = 2.4;
+    for (let k = 0; k < 3; k++) {
+      const ax = edge - side * (14 + k * 14);
+      ctx.beginPath();
+      ctx.moveTo(ax + side * 8, y - 9);
+      ctx.lineTo(ax, y);
+      ctx.lineTo(ax + side * 8, y + 9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
 function drawMonster(m) {
   const x = m.x, y = m.y, s = m.size;
   ctx.save();
@@ -4806,6 +5194,7 @@ function drawMonster(m) {
   const isElite = GAME_CONFIG.eliteWarning.eliteTypes.includes(m.type);
   const vis = MONSTER_VISUAL[m.type] || MONSTER_VISUAL.octopus;
   drawMonsterAura(m, vis);
+  drawMutatorAura(m, vis);
   drawMonsterWarp(m, vis);
   const AC = GAME_ART_CONFIG;
   const olW = AC.qv(isElite ? AC.outline.elite.width : AC.outline.monster.width);
@@ -10038,7 +10427,11 @@ function destroyBoss(dead) {
   addExplosion(dead.x, dead.y, '#ff5500', 60, 2);
   addShockwave(dead.x, dead.y, '#ffddaa', 250 * (dead.size / 5), 1.15, 12);
   game.flash = 0.55; game.flashColor = '#ffddaa';
-  game.hitStop = 0.12;
+  // P0-3b：Boss 死亡分级——先 0.4 秒硬直，再用 0.25 倍时间播放爆炸约 1.2 秒后恢复
+  game.hitStop = Math.max(game.hitStop, 0.4);
+  game.timeScale = 0.25;
+  game.timeScaleT = 1.2;
+  punchZoom(0.03);
   game.shake = 0.65;
   game.enemyBullets.length = 0;
   game.gravityWells = [];
@@ -10105,6 +10498,27 @@ function checkCollisions() {
           consumed = true;
           break;
         }
+        // 护壳词缀：外壳先吸收伤害，破壳时爆出两只 0.6 倍小体型。
+        // 只作为额外血条与破壳事件，不改变任何子弹轨迹。
+        if (m.armorShield > 0) {
+          m.armorShield = Math.max(0, m.armorShield - dmg);
+          m.hitFlash = GAME_CONFIG.monsterHitFlashTime;
+          game.hits++;
+          hitCount++;
+          addHitSparks(b.x, b.y, m.mutColor || '#c9d2e0', 0, 1, m.size);
+          addFloatText(b.x, b.y - 10, Math.round(dmg), isCrit);
+          if (m.armorShield <= 0) {
+            addExplosion(m.x, m.y, m.mutColor || '#c9d2e0', 18, 0.9);
+            addShockwave(m.x, m.y, m.mutColor || '#c9d2e0', 62, 0.45, 3);
+            addFloatText(m.x, m.y - 28 * m.size, '外壳破碎', true);
+            spawnMutantSpawns(m, 2, 0.6, 0.25);
+            sfx('explode');
+          } else {
+            sfx('hit');
+          }
+          consumed = true;
+          break;
+        }
         m.hp -= dmg;
         game.hits++;
         // 受击闪烁 + 击退（方向：远离子弹）
@@ -10128,6 +10542,7 @@ function checkCollisions() {
           floatScore(m.x, m.y, gained);
           // 死亡爆炸：多层粒子（橙主爆 + 黄外圈 + 亮白核）；精英怪更大更持久
           const mIsElite = GAME_CONFIG.eliteWarning.eliteTypes.includes(m.type);
+          const bigKill = mIsElite || m.size >= 1.6 || m.maxHp >= 6;
           const em = mIsElite ? GAME_CONFIG.eliteRing.explosionMult : 1;
           addExplosion(m.x, m.y, '#ff8800', Math.round(GAME_CONFIG.deathExplosionCount * em), GAME_CONFIG.deathExplosionPower * em, em);
           addExplosion(m.x, m.y, '#ffdd44', Math.round(14 * em), 1.0 * em, em);
@@ -10138,14 +10553,25 @@ function checkCollisions() {
           addDebris(m.x, m.y);
           addShockwave(m.x, m.y, mIsElite ? '#ff5533' : '#ffcc66',
             (mIsElite ? 95 : 44) * m.size, mIsElite ? 0.55 : 0.3, mIsElite ? 5 : 2);
-          sfx('explode');
+          // P0-3：击杀音按连击半音递进；分级命中停顿 + 大型敌人镜头冲击
+          sfx('explode', game.comboPitch || 0);
+          game.hitStop = Math.max(game.hitStop, bigKill ? 0.15 : 0.04);
+          if (bigKill) punchZoom(0.03);
           vibrateGamepad(0.12, 40); // 击杀怪兽轻微震动
           // 火箭爆炸范围伤害
           if (b.type === 'rocket') {
             rocketExplode(b.x, b.y, 50, b.dmg);
           }
-          // 随机掉落宝盒（6% 基础概率，特殊宝箱受保底机制保护）
-          if (Math.random() < POWERUP_DROP_CHANCE) spawnPowerup(m.x, m.y);
+          // 随机掉落宝盒（基础 6%）；金蛋词缀把掉率 ×3
+          if (Math.random() < POWERUP_DROP_CHANCE * (m.dropMult || 1)) spawnPowerup(m.x, m.y);
+          // 金蛋额外合金（对应「合金 ×2」，且受难度合金倍率影响）
+          if (m.goldAlloy) {
+            grantAlloy(m.goldAlloy);
+            addFloatText(m.x, m.y - 26 * m.size, '合金 +' + m.goldAlloy, true);
+            sfx('powerup');
+          }
+          // 分裂词缀：死亡时留下两只 0.6 倍残骸（残骸不再分裂，避免连锁爆炸）
+          if (m.mutSplit) spawnMutantSpawns(m, 2, 0.6, 0.25);
           game.monsters.splice(j, 1);
         } else {
           sfx('hit');
@@ -10177,7 +10603,7 @@ function checkCollisions() {
             addExplosion(g.x, g.y, g.color, 22, 1.15);
             addExplosion(g.x, g.y, '#ffffff', 8, 0.8);
             addShockwave(g.x, g.y, g.color, 52, 0.4, 3);
-            sfx('explode');
+            sfx('explode', game.comboPitch || 0);
             vibrateGamepad(0.1, 35);
             if (g.type === 'supply') spawnPowerup(g.x, g.y);
             game.groundTargets.splice(j, 1);
@@ -10493,10 +10919,12 @@ function updateRescues(dt) {
         const gained = RESCUE_CFG.score + game.level * 100;
         game.score += gained;
         player.shield = Math.min(player.maxShield, player.shield + 1);
+        // P0-3d：救援成功的情感主角是「跟着你飞的小救援舱」，20 秒后自动离场
+        spawnRescueWingman(r.x, r.y);
         addExplosion(r.x, r.y, '#66ff99', 14, 0.9);
         addShockwave(r.x, r.y, '#66ff99', 64, 0.4, 3);
         addFloatText(r.x, r.y, '救援成功 +' + gained, true);
-        sfx('powerup');
+        sfx('rescue');
         if (game.rescued >= game.rescueTotal) grantRescueBonus();
         game.rescues.splice(i, 1);
         continue;
@@ -11329,10 +11757,51 @@ function acquireWingman() {
   sfx('powerup');
   flashWeapon();
 }
+// P0-3d：救援幸存者变成一架临时僚机（20 秒）。复用 wingmen 的跟随/射击管道，
+// 只额外标记 rescue / life，让绘制能画出「救援舱 + 小人」而不是普通战机。
+function spawnRescueWingman(sx, sy) {
+  for (const w of player.wingmen) {
+    if (w.rescue) {
+      w.life = 20;
+      w.maxLife = 20;
+      w.hp = w.maxHp;
+      addShockwave(w.x, w.y, '#8dffbc', 40, 0.35, 3);
+      addFloatText(w.x, w.y - 20, '救援僚机 20s', true);
+      return;
+    }
+  }
+  const leftN = player.wingmen.filter(w => w.side < 0).length;
+  const rightN = player.wingmen.length - leftN;
+  const side = leftN <= rightN ? -1 : 1;
+  const used = player.wingmen.filter(w => w.side === side).map(w => w.slot);
+  const slot = [0, 1].find(s => !used.includes(s)) || 0;
+  const ox = side * (slot ? WINGMAN.outerX : WINGMAN.innerX);
+  const oy = slot ? WINGMAN.outerY : WINGMAN.innerY;
+  player.wingmen.push({
+    side, slot, rescue: true, life: 20, maxLife: 20,
+    x: clamp(sx || player.x + ox, 24, W - 24),
+    y: clamp(sy || player.y + oy, 40, H - 20),
+    hp: 2, maxHp: 2,
+    fireCD: rand(0.1, 0.3), invuln: 0.6, flash: 0, t: rand(0, 6),
+  });
+  addFloatText(player.x + ox, player.y + oy - 18, '救援僚机 20s', true);
+  addShockwave(player.x + ox, player.y + oy, '#8dffbc', 40, 0.35, 3);
+}
 function updateWingmen(dt) {
   for (let i = player.wingmen.length - 1; i >= 0; i--) {
     const w = player.wingmen[i];
     w.t += dt;
+    // 临时救援僚机：20 秒后自动离场（不是被击毁，给一个柔和的绿色消散）
+    if (w.rescue) {
+      w.life -= dt;
+      if (w.life <= 0) {
+        addExplosion(w.x, w.y, '#8dffbc', 12, 0.6);
+        addShockwave(w.x, w.y, '#8dffbc', 36, 0.3, 2);
+        addFloatText(w.x, w.y - 16, '救援舱返航', false);
+        player.wingmen.splice(i, 1);
+        continue;
+      }
+    }
     if (w.invuln > 0) w.invuln -= dt;
     if (w.flash > 0) w.flash -= dt;
     const tx = clamp(player.x + w.side * (w.slot ? WINGMAN.outerX : WINGMAN.innerX), 24, W - 24);
@@ -11415,6 +11884,19 @@ function drawWingmen() {
     // 驾驶舱
     ctx.fillStyle = '#bfffe0';
     ctx.beginPath(); ctx.arc(0, -6, 3, 0, Math.PI * 2); ctx.fill();
+    // 救援僚机专属外观：绿色救援舱外环 + 小人剪影 + 20 秒剩余时间弧
+    if (w.rescue) {
+      ctx.fillStyle = 'rgba(120,255,180,0.20)';
+      ctx.beginPath(); ctx.arc(0, -4, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b9ffd4'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -4, 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#eafff2';
+      ctx.beginPath(); ctx.arc(0, -11, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-3, -7, 6, 9);
+      const lk = clamp(w.life / w.maxLife, 0, 1);
+      ctx.strokeStyle = '#8dffbc'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, -4, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lk); ctx.stroke();
+    }
     ctx.restore();
     // 血条
     const bw = 24, bx = w.x - bw / 2, by = w.y - 28;
@@ -11959,6 +12441,7 @@ function updateFireDirector(dt) {
   const groups = new Map();
   for (const m of game.monsters) {
     if (m.fireRole !== 'volley' || m.phase !== 'fight' || m.groupId == null) continue;
+    if (m.mutSilent) continue;   // 静默词缀：不参与编队齐射
     if (!groups.has(m.groupId)) groups.set(m.groupId, []);
     groups.get(m.groupId).push(m);
   }
@@ -13689,6 +14172,21 @@ function updateMonsters(dt) {
         continue;
       }
     }
+    // P0-1 侧向入场：先在屏幕外待命（画边缘警示），再横向切入，抵达入口点后转入常规战斗
+    if (m.phase === 'standby') {
+      m.standby -= dt;
+      if (m.standby <= 0) m.phase = 'sideEnter';
+      continue;
+    }
+    if (m.phase === 'sideEnter') {
+      m.x += m.entryVX * dt;
+      const reached = m.side < 0 ? m.x >= m.entryX : m.x <= m.entryX;
+      if (reached) {
+        m.x = m.entryX;
+        m.phase = 'fight';
+      }
+      continue;
+    }
     if (m.phase === 'enter') {
       m.y += m.vy * dt;
       if (m.y > 60) { m.phase = 'fight'; }
@@ -13772,7 +14270,7 @@ function updateMonsters(dt) {
         m.x += Math.sin(m.t * 0.8 + m.t0) * 34 * dt;
         m.x = clamp(m.x, 50, W - 50);
         m.mineCD -= dt;
-        if (m.mineCD <= 0) {
+        if (!m.mutSilent && m.mineCD <= 0) {
           m.mineCD = rand(2.6, 3.4);
           m.mineAlt = ((m.mineAlt || 0) + 1) % 2;
           game.enemyBullets.push({
@@ -13822,14 +14320,17 @@ function updateMonsters(dt) {
           addShockwave(m.x, m.y, '#b8a6ff', 42, 0.3, 2);
           m.shootAlt = ((m.shootAlt || 0) + 1) % 2;
           const bSpeed = getBalance().enemyBulletSpeed;
-          for (let k = 0; k < 4; k++) {
-            const ang = Math.PI / 4 + k * Math.PI / 2;
-            const pol = (k + m.shootAlt) % 2;
-            game.enemyBullets.push({
-              x: m.x, y: m.y,
-              vx: Math.cos(ang) * bSpeed * 0.78, vy: Math.sin(ang) * bSpeed * 0.78,
-              color: POLAR_COLOR[pol], radius: 4, pol,
-            });
+          // 静默词缀：跃迁保留（位移压力），但不放射极性弹
+          if (!m.mutSilent) {
+            for (let k = 0; k < 4; k++) {
+              const ang = Math.PI / 4 + k * Math.PI / 2;
+              const pol = (k + m.shootAlt) % 2;
+              game.enemyBullets.push({
+                x: m.x, y: m.y,
+                vx: Math.cos(ang) * bSpeed * 0.78, vy: Math.sin(ang) * bSpeed * 0.78,
+                color: POLAR_COLOR[pol], radius: 4, pol,
+              });
+            }
           }
         }
       } else if (m.type === 'phasecore') {
@@ -13890,7 +14391,8 @@ function updateMonsters(dt) {
       }
 
       // 编队炮手由 FireDirector 统一齐射；这里只保留精英本体（蜂后）的独立攻击
-      if (cfg.shoot && m.fireRole === 'elite') {
+      // 静默词缀：整波放弃开火，只靠速度与碰撞施压（不改变任何原有弹道）
+      if (cfg.shoot && m.fireRole === 'elite' && !m.mutSilent) {
         m.shootCD -= dt;
         if (m.shootCD <= 0) {
           m.shootCD = m.shootInterval;
@@ -14054,7 +14556,7 @@ function updateMonsters(dt) {
         addExplosion(b.x, b.y, '#ffaa44', 34, 1.5);
         game.shake = Math.max(game.shake, 0.5);
         game.flash = 0.28; game.flashColor = '#ff4422';
-        game.hitStop = 0.06;
+        game.hitStop = Math.max(game.hitStop, 0.06);
         game.bossRageTimer = 1.8;
         const bb = document.getElementById('bossBar');
         if (bb) bb.classList.add('enraged');
@@ -14378,6 +14880,32 @@ function updateMonsters(dt) {
   }
 }
 
+/* ==================== 磁化词缀（P0-2） ==================== */
+// 只牵引「同类敌人」的位置，不碰玩家子弹、不碰敌方弹道。
+// 这样既能让磁化波次挤成一团、改变走位压力，又不破坏「弹幕轨迹确定性」红线。
+function applyMagneticPull(dt) {
+  let magnets = null;
+  for (const m of game.monsters) {
+    if (m.mutMagnet && m.phase === 'fight') {
+      if (!magnets) magnets = [];
+      magnets.push(m);
+    }
+  }
+  if (!magnets) return;
+  for (const src of magnets) {
+    for (const o of game.monsters) {
+      if (o === src || o.type !== src.type || o.phase !== 'fight') continue;
+      if (o.mutMagnet) continue;
+      const dx = src.x - o.x, dy = src.y - o.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 26 || d > 190) continue;
+      const k = (1 - d / 190) * 42 * dt;
+      o.x = clamp(o.x + dx / d * k, 28, W - 28);
+      o.y = clamp(o.y + dy / d * k * 0.5, 40, H - 60);
+    }
+  }
+}
+
 /* ==================== 引力井（第10关 Boss 机制） ==================== */
 // 纯牵引，不直接造成伤害；上限速度很低，不会把玩家硬拽进弹幕
 function updateGravityWells(dt) {
@@ -14525,7 +15053,7 @@ function updateWaves(dt) {
       if (needClear && game.time - nextWave.t < grace) {
         waitingGate = true;
       } else {
-        spawnWave(nextWave);
+        spawnWave(nextWave, game.waveIdx);
         game.waveIdx++;
         // 第 3 波出完后插入中场精英事件（每关只触发一次）
         if (game.waveIdx === 3 && game.eliteState === 'idle') {
@@ -17588,6 +18116,9 @@ function bumpCombo() {
   const c = GAME_CONFIG.combo;
   game.combo++;
   game.comboTimer = c.timeout;
+  // P0-3c：每 5 连击升一个半音，最多 +12（一个八度）；数字 UI 同时做一次缩放脉冲
+  game.comboPitch = Math.min(12, Math.floor(game.combo / 5));
+  game.comboPulse = 1;
   if (game.combo > game.maxCombo) game.maxCombo = game.combo;
   if (game.combo >= game.overloadNext) {
     game.overloadNext += c.overloadStep;
@@ -17637,6 +18168,64 @@ function hudEl(id) {
   let el = _hudCache[id];
   if (!el || !el.isConnected) { el = document.getElementById(id); _hudCache[id] = el; }
   return el;
+}
+
+let _mutatorBannerTimer = null;
+// 左侧常驻词缀徽章：让玩家整关都能看到本局变异，而不是只有开场一瞬
+function renderMutatorChips() {
+  const el = document.getElementById('mutatorChips');
+  if (!el) return;
+  if (!mutatorPlan.kinds.length) {
+    el.innerHTML = '';
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = '';
+  el.innerHTML = mutatorPlan.kinds.map(k => {
+    const d = MUTATORS[k];
+    return `<span class="chip" style="color:${d.color}">${d.icon} ${d.name}</span>`;
+  }).join('');
+}
+// 顶部横幅：关卡开场展示全部词缀，词缀波次来袭时再提醒一次
+function showMutatorBanner(html, ms) {
+  const el = document.getElementById('mutatorBanner');
+  if (!el) return;
+  el.innerHTML = html;
+  el.classList.add('show');
+  if (_mutatorBannerTimer) clearTimeout(_mutatorBannerTimer);
+  _mutatorBannerTimer = setTimeout(() => {
+    el.classList.remove('show');
+    _mutatorBannerTimer = null;
+  }, ms || 2400);
+}
+function announceMutatorWave(kind) {
+  const d = MUTATORS[kind];
+  if (!d) return;
+  showMutatorBanner(`<span style="color:${d.color}">${d.icon} ${d.name}来袭</span> · ${d.desc}`, 2400);
+  sfx('mutator');
+}
+// 开局抽取本关词缀：seed 来自「关卡索引 + 该关历史游玩次数」，同一 seed 结果完全可复现。
+// 游玩次数写回存档，确保关掉页面再回来仍旧是下一组词缀，而不是重复同一组。
+function initMutatorPlanForLevel(level, difficulty) {
+  if (!save.levelRuns || typeof save.levelRuns !== 'object') save.levelRuns = {};
+  const runCount = Math.max(0, save.levelRuns[level] | 0);
+  mutatorPlan = pickMutatorPlan(level, runCount, difficulty);
+  mutatorAnnounced = {};
+  save.levelRuns[level] = runCount + 1;
+  save.runCount = (save.runCount | 0) + 1;
+  saveSave(save);
+  rememberMutatorPlan(level, runCount, mutatorPlan);
+  renderMutatorChips();
+  if (mutatorPlan.kinds.length) {
+    const html = '本关词缀：' + mutatorPlan.kinds.map(k => {
+      const d = MUTATORS[k];
+      return `<span style="color:${d.color}">${d.icon} ${d.name}</span>`;
+    }).join(' · ');
+    showMutatorBanner(html, 3200);
+    sfx('mutator');
+  } else {
+    showMutatorBanner('本关无词缀 · 标准编队', 1400);
+  }
 }
 
 function updateHUD() {
@@ -17731,7 +18320,8 @@ function updateHUD() {
     wingRow.style.opacity = '1';
     const wEl = hudEl('hWing');
     const wHp = player.wingmen.reduce((s, w) => s + Math.max(0, w.hp), 0);
-    wEl.textContent = wn + '/4 · ' + wHp + 'HP';
+    const rescueN = player.wingmen.filter(w => w.rescue).length;
+    wEl.textContent = wn + '/' + Math.max(WINGMAN.max, wn) + ' · ' + wHp + 'HP' + (rescueN ? ' · 救援' : '');
     wEl.style.color = '#66ff99';
   } else {
     wingRow.style.opacity = '0';
@@ -17789,20 +18379,22 @@ function updateHUD() {
     const over = game.overloadTime > 0;
     comboRow.classList.toggle('overload', over);
     if (hComboOver) hComboOver.textContent = over ? 'OVERLOAD ' + game.overloadTime.toFixed(1) + 's' : 'OVERLOAD';
+    // P0-3c：连击数字缩放脉冲（1.0 → 1.15 → 1.0），叠加在原有档位缩放上
+    const cp = 1 + 0.15 * (game.comboPulse || 0);
     if (game.combo >= cb.fireThreshold) {
       hCombo.style.color = '#ff5533';
       hCombo.style.textShadow = '0 0 14px rgba(255,80,40,0.9),0 0 28px rgba(255,40,20,0.6)';
-      hCombo.style.transform = 'scale(1.25)';
+      hCombo.style.transform = 'scale(' + (1.25 * cp).toFixed(3) + ')';
       hComboMult.style.color = '#ff7744';
     } else if (game.combo >= cb.glowThreshold) {
       hCombo.style.color = '#ffd23f';
       hCombo.style.textShadow = '0 0 10px rgba(255,200,60,0.8)';
-      hCombo.style.transform = 'scale(1.12)';
+      hCombo.style.transform = 'scale(' + (1.12 * cp).toFixed(3) + ')';
       hComboMult.style.color = '#ff9a3c';
     } else {
       hCombo.style.color = '#ffd23f';
       hCombo.style.textShadow = '0 0 6px rgba(255,180,40,0.5)';
-      hCombo.style.transform = 'scale(1)';
+      hCombo.style.transform = 'scale(' + cp.toFixed(3) + ')';
       hComboMult.style.color = '#ff9a3c';
     }
   } else {
@@ -17852,6 +18444,8 @@ function startGame(level, opts) {
   );
   game.level = level;
   game.difficulty = diff;
+  // P0-2：先抽本关词缀，再初始化关卡状态；横幅/徽章在 init 内即时更新
+  initMutatorPlanForLevel(level, diff);
   game.score = 0; game.kills = 0; game.shots = 0; game.hits = 0;
   game.time = 0; game.waveIdx = 0;
   game.monsters = []; game.bullets = []; game.enemyBullets = []; game.particles = [];
@@ -17859,12 +18453,16 @@ function startGame(level, opts) {
   game.laserWall = null; game.inkCloud = null;
   game.boss = null; game.bossActive = false; game.bossPending = false; game.trickleTimer = 0; game.shake = 0;
   game.combo = 0; game.comboTimer = 0; game.maxCombo = 0;
+  game.comboPitch = 0; game.comboPulse = 0;
   game.overloadTime = 0; game.overloadNext = GAME_CONFIG.combo.overloadStep;
   game.fireBoostTime = 0;
   game.floatTexts = []; game.warnTimer = 0; game.warnText = ''; game.debris = [];
   game.eliteState = 'idle'; game.eliteTimer = 0; game.eliteList = [];
   game.rescueRewarded = false; game.rescueBossBomb = false; game.waveWait = false;
   game.rings = []; game.bossDeath = null; game.bossRageTimer = 0; game.flash = 0; game.hitStop = 0;
+  // P0-3 手感状态复位：避免上一局残留的缩放/慢镜影响新一局
+  game.zoom = 1; game.zoomT = 0; game.timeScale = 1; game.timeScaleT = 0;
+  game.comboPitch = 0; game.comboPulse = 0;
   game.gravityWells = [];
   game.covers = [];
   game.frostPatches = [];
@@ -18010,11 +18608,14 @@ function resumeGame(snap) {
     const slot = s.slot === 1 ? 1 : 0;
     const ox = side * (slot ? WINGMAN.outerX : WINGMAN.innerX);
     const oy = slot ? WINGMAN.outerY : WINGMAN.innerY;
+    const rescue = !!s.rescue;
+    const maxHp = rescue ? Math.max(1, Math.min(2, +s.maxHp || 2)) : WINGMAN.hp;
     player.wingmen.push({
       side, slot,
       x: clamp(player.x + ox, 24, W - 24),
       y: clamp(player.y + oy, 40, H - 20),
-      hp: clamp(+s.hp || 0, 0, WINGMAN.hp), maxHp: WINGMAN.hp,
+      hp: clamp(+s.hp || 0, 0, maxHp), maxHp,
+      rescue, life: rescue ? Math.max(0, +s.life || 0) : 0, maxLife: rescue ? Math.max(1, +s.maxLife || 20) : 0,
       fireCD: rand(0.1, 0.3), invuln: 0.5, flash: 0, t: rand(0, 6),
     });
   }
@@ -18052,12 +18653,16 @@ function retryBoss() {
   game.laserWall = null; game.inkCloud = null;
   game.boss = null; game.bossActive = false; game.bossPending = false; game.trickleTimer = 0; game.shake = 0;
   game.combo = 0; game.comboTimer = 0; game.maxCombo = 0;
+  game.comboPitch = 0; game.comboPulse = 0;
   game.overloadTime = 0; game.overloadNext = GAME_CONFIG.combo.overloadStep;
   game.fireBoostTime = 0;
   game.floatTexts = []; game.warnTimer = 0; game.warnText = ''; game.debris = [];
   game.eliteState = 'idle'; game.eliteTimer = 0; game.eliteList = [];
   game.rescueRewarded = false; game.rescueBossBomb = false; game.waveWait = false;
   game.rings = []; game.bossDeath = null; game.bossRageTimer = 0; game.flash = 0; game.hitStop = 0;
+  // P0-3 手感状态复位：避免上一局残留的缩放/慢镜影响新一局
+  game.zoom = 1; game.zoomT = 0; game.timeScale = 1; game.timeScaleT = 0;
+  game.comboPitch = 0; game.comboPulse = 0;
   game.gravityWells = [];
   game.covers = [];
   game.frostPatches = [];
@@ -18102,6 +18707,12 @@ function endLevel(win) {
   clearRunSave();
   game.state = 'over';
   game.overWin = win;
+  // 结算后恢复正常时间与缩放，避免慢镜/镜头冲击残留到结算画面
+  game.timeScale = 1; game.timeScaleT = 0;
+  game.zoom = 1; game.zoomT = 0;
+  game.comboPitch = 0; game.comboPulse = 0;
+  const _mb = document.getElementById('mutatorBanner');
+  if (_mb) _mb.classList.remove('show');
   game.gravityWells = [];
   // 记录是否在Boss战中失败（用于重试时直接重开Boss）
   game.bossRetry = !win && game.bossActive;
@@ -18196,13 +18807,16 @@ function initAudio() {
   if (audioCtx) return;
   try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
 }
-function sfx(type) {
+// pitch：可选，单位「半音」。用于连击击杀音阶递进（+12 即高一个八度）。
+// 用 detune 实现，所有既有音型的频率曲线无需改写。
+function sfx(type, pitch) {
   if (!audioCtx) return;
   if (audioCtx.state === 'suspended') audioCtx.resume();
   const now = audioCtx.currentTime;
   const o = audioCtx.createOscillator();
   const g = audioCtx.createGain();
   o.connect(g); g.connect(audioCtx.destination);
+  if (pitch) o.detune.setValueAtTime(pitch * 100, now);
   if (type === 'shoot') {
     o.type = 'square'; o.frequency.setValueAtTime(880, now); o.frequency.exponentialRampToValueAtTime(440, now+0.08);
     g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.1);
@@ -18258,6 +18872,23 @@ function sfx(type) {
     o.frequency.exponentialRampToValueAtTime(420, now + 0.5);
     g.gain.setValueAtTime(0.2, now); g.gain.exponentialRampToValueAtTime(0.001, now+0.7);
     o.start(now); o.stop(now+0.75);
+  } else if (type === 'mutator') {
+    // 词缀提示：短促双音「叮-咚」，不盖过战斗音
+    o.type = 'triangle'; o.frequency.setValueAtTime(660, now);
+    o.frequency.setValueAtTime(990, now + 0.09);
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    o.start(now); o.stop(now + 0.3);
+  } else if (type === 'rescue') {
+    // 救援成功：上行三连音，给 7 岁玩家一个明确的「我做到了」的情感回报
+    o.type = 'sine';
+    o.frequency.setValueAtTime(523.25, now);
+    o.frequency.setValueAtTime(659.25, now + 0.09);
+    o.frequency.setValueAtTime(783.99, now + 0.18);
+    o.frequency.setValueAtTime(1046.5, now + 0.27);
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    o.start(now); o.stop(now + 0.5);
   }
 }
 
@@ -18367,6 +18998,22 @@ const TARGET_FPS = 60;
 const FRAME_MS = 1000 / TARGET_FPS;
 const FRAME_TOLERANCE_MS = 1.5;
 let nextFrameT = 0;
+// P0-3 镜头/连击视觉：用真实 dt 推进，不受 Boss 慢镜 timeScale 影响，
+// 保证 UI 反馈永远干脆。只在 zoom 偏离 1 时才改 zoom 值。
+function updateJuiceFx(dt) {
+  if (game.zoomT > 0) {
+    game.zoomT = Math.max(0, game.zoomT - dt);
+    const e = 0.15 - game.zoomT;           // 已播放时间
+    const amp = game.zoomAmp || 0.03;
+    if (e < 0.05) game.zoom = 1 + amp * (e / 0.05);
+    else game.zoom = 1 + amp * Math.max(0, 1 - (e - 0.05) / 0.10);
+    if (game.zoomT <= 0) game.zoom = 1;
+  } else if (game.zoom !== 1) {
+    game.zoom = 1;
+  }
+  if (game.comboPulse > 0) game.comboPulse = Math.max(0, game.comboPulse - dt * 6);
+}
+
 function loop(t) {
   requestAnimationFrame(loop);
   if (t + FRAME_TOLERANCE_MS < nextFrameT) return;
@@ -18384,12 +19031,19 @@ function loop(t) {
   }
 
   if (game.state === 'playing') {
+    // P0-3：镜头冲击/连击脉冲走真实时间；Boss 慢镜只作用在 update 的 dt 上
+    updateJuiceFx(dt);
     // 命中停顿：Boss 阶段切换/击杀时短暂定格，增强打击感
     if (game.hitStop > 0) {
       game.hitStop = Math.max(0, game.hitStop - dt);
     } else {
-      game.time += dt;
-      update(dt);
+      if (game.timeScaleT > 0) {
+        game.timeScaleT = Math.max(0, game.timeScaleT - dt);
+        if (game.timeScaleT <= 0) game.timeScale = 1;
+      }
+      const sdt = dt * (game.timeScale || 1);
+      game.time += sdt;
+      update(sdt);
     }
   }
   // 手柄轮询（每帧都执行，支持菜单导航）
@@ -18427,6 +19081,8 @@ function update(dt) {
     if (game.comboTimer <= 0) {
       game.combo = 0;
       game.overloadNext = GAME_CONFIG.combo.overloadStep;
+      game.comboPitch = 0;   // 连击中断，音阶回到基准
+      game.comboPulse = 0;
     }
   }
   // 连击过载 / 救援射速奖励衰减
@@ -18520,6 +19176,7 @@ function update(dt) {
   if (input.shoot) fireBullet();
 
   updateBullets(dt);
+  applyMagneticPull(dt);
   updateMonsters(dt);
   updateFireDirector(dt);
   updateTelegraphs(dt);
@@ -18689,6 +19346,13 @@ function render() {
     }
     return;
   }
+  // P0-3 镜头冲击：zoom 偏离 1 时才叠加变换；与 loop 里的 shake 位移叠加而非覆盖。
+  // 性能保护：正常帧（zoom=1）完全走原路径，不做任何变换。
+  if (Math.abs(game.zoom - 1) > 0.0005) {
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(game.zoom, game.zoom);
+    ctx.translate(-W / 2, -H / 2);
+  }
   if (game.state === 'pause' || game.state === 'over' || game.state === 'bossIntro') {
     // 暂停/结算时保留最后一帧背景
     drawBackground(0.016);
@@ -18716,6 +19380,7 @@ function render() {
   }
   drawBackground(0.016);
   drawTelegraphs();
+  drawSideEntryWarns();
   drawInkCloud();
   drawBossAmbience();
   drawGravityWells();
